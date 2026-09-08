@@ -151,12 +151,16 @@ export function exportToPNG(map: MindMap) {
   const height = (maxY - minY) + padding * 2;
   const dx = -minX + padding;
   const dy = -minY + padding;
+  const scale = 3;
 
   const canvas = document.createElement('canvas');
-  canvas.width = width;
-  canvas.height = height;
+  canvas.width = Math.ceil(width * scale);
+  canvas.height = Math.ceil(height * scale);
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
+
+  // Render at a higher pixel density while preserving the map's logical dimensions.
+  ctx.scale(scale, scale);
 
   // Background
   ctx.fillStyle = '#fafafa';
@@ -265,6 +269,33 @@ export function exportToPNG(map: MindMap) {
       ctx.fillText(line, nx, startY + index * lineSpacing);
     });
   });
+
+  // Add a subtle watermark without obscuring the map content.
+  const watermark = 'Mind Flow';
+  const watermarkFontSize = 14;
+  const watermarkPadding = 12;
+  ctx.font = `600 ${watermarkFontSize}px system-ui, sans-serif`;
+  ctx.textAlign = 'right';
+  ctx.textBaseline = 'bottom';
+  const watermarkWidth = ctx.measureText(watermark).width;
+  const watermarkX = width - watermarkPadding;
+  const watermarkY = height - watermarkPadding;
+  const backgroundX = watermarkX - watermarkWidth - watermarkPadding;
+  const backgroundY = watermarkY - watermarkFontSize - 8;
+
+  ctx.fillStyle = 'rgba(15, 23, 42, 0.08)';
+  ctx.beginPath();
+  ctx.roundRect(
+    backgroundX,
+    backgroundY,
+    watermarkWidth + watermarkPadding,
+    watermarkFontSize + 8,
+    6
+  );
+  ctx.fill();
+
+  ctx.fillStyle = 'rgba(71, 85, 105, 0.78)';
+  ctx.fillText(watermark, watermarkX, watermarkY);
 
   // Download
   try {
