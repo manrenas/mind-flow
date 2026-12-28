@@ -15,13 +15,14 @@ App web para criar e organizar mapas mentais, sem conta nem servidor. É um site
 - `src/App.tsx`: liga os hooks aos componentes e guarda o estado da interface
 - `src/hooks/`: mapas e gravação (`useMaps`), desfazer/refazer (`useHistory`), teclado (`useShortcuts`)
 - `src/components/`: topo, menu de exportação, canvas e controlos, painel de estilo, lista de mapas, janelas
-- `src/utils/`: layout automático, exportação e mapa de exemplo
+- `src/utils/`: medição dos tópicos (`measure`), layout, ligações, vista, fontes, exportação e mapa de exemplo
 - `src/types.ts`: formato dos dados
 - `src/**/*.test.ts`: testes unitários; `e2e/`: testes de browser
 - `index.css`: Tailwind e animações
 
 ## Regras
 
+- O tamanho de um tópico vem sempre de `measureTopic`. O canvas, o layout e a exportação não calculam medidas próprias.
 - Os mapas dos utilizadores vivem em localStorage na chave `mind_flow_maps`. Nunca quebrar mapas existentes; qualquer mudança de formato precisa de migração e teste.
 - Interface em português europeu. O termo é "tópico", nunca "balão" ou "nó".
 - Sem dependências novas sem perguntar.

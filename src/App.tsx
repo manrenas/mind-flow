@@ -1,13 +1,16 @@
-import React, { useState } from 'react';
+import React, { useEffect, useLayoutEffect, useReducer, useRef, useState } from 'react';
 import { Sparkles } from 'lucide-react';
-import { ViewportState } from './types';
+import { MindMapNode, ViewportState } from './types';
 import { useMaps } from './hooks/useMaps';
 import { useShortcuts } from './hooks/useShortcuts';
+import { onFontsLoaded } from './utils/fonts';
+import { fitView, revealTopic, ZOOM_STEP, zoomAt } from './utils/viewport';
 import CanvasControls from './components/CanvasControls';
 import EditTopicModal from './components/EditTopicModal';
 import ExportMenu from './components/ExportMenu';
 import Header from './components/Header';
 import HelpModal from './components/HelpModal';
+import LoadingScreen from './components/LoadingScreen';
 import MapsSidebar from './components/MapsSidebar';
 import MindMapCanvas from './components/MindMapCanvas';
 import NodeDetailsPanel from './components/NodeDetailsPanel';
@@ -37,6 +40,7 @@ export default function App() {
   } = useMaps();
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
   const [viewport, setViewport] = useState<ViewportState>({ x: 0, y: 0, zoom: 1 });
+  const canvasAreaRef = useRef<HTMLElement>(null);
 
   // Modals & panels
   const [isLeftSidebarOpen, setIsLeftSidebarOpen] = useState(false);
@@ -60,38 +64,36 @@ export default function App() {
     if (redo()) clearSelection();
   };
 
-  // Center viewport on the root node
-  const centerOnRootNode = (nodeList = activeMap?.nodes) => {
-    const root = nodeList.find(n => n.parentId === null) || nodeList[0];
-    const container = document.getElementById('mindmap-main-canvas');
-    if (root && container) {
-      const rect = container.getBoundingClientRect();
-      setViewport({
-        x: rect.width / 2 - root.x * viewport.zoom,
-        y: rect.height / 2 - root.y * viewport.zoom,
-        zoom: 1,
-      });
-    }
+  const getCanvasSize = () => ({
+    width: canvasAreaRef.current?.clientWidth ?? 0,
+    height: canvasAreaRef.current?.clientHeight ?? 0,
+  });
+
+  const showWholeMap = (nodes: MindMapNode[]) => setViewport(fitView(nodes, getCanvasSize()));
+
+  const zoomFromCentre = (factor: number) => {
+    const { width, height } = getCanvasSize();
+    setViewport(v => zoomAt(v, { x: width / 2, y: height / 2 }, v.zoom * factor));
   };
+
+  // Opening a map, in any way, shows all of it
+  const openMapId = isReady ? activeMap?.id : undefined;
+  useLayoutEffect(() => {
+    if (openMapId) showWholeMap(activeMap.nodes);
+  }, [openMapId]);
+
+  // A font that arrives late changes the size of the topics: draw them again
+  const [, redraw] = useReducer((count: number) => count + 1, 0);
+  useEffect(() => onFontsLoaded(redraw), []);
 
   const handleSelectMap = (mapId: string) => {
     selectMap(mapId);
     clearSelection();
-
-    const map = maps.find(m => m.id === mapId);
-    if (map && map.nodes.length > 0) {
-      centerOnRootNode(map.nodes);
-    }
   };
 
   const handleCreateNewMap = (name?: string) => {
-    const newMap = createMap(name);
+    createMap(name);
     clearSelection();
-
-    // Center viewport on the new root node once it is rendered
-    setTimeout(() => {
-      centerOnRootNode(newMap.nodes);
-    }, 100);
   };
 
   const handleDuplicateMap = (mapId: string) => {
@@ -115,6 +117,7 @@ export default function App() {
     // Keep style panel closed so the new topic (and its menu) stay reachable on mobile
     setIsRightPanelOpen(false);
     setSelectedNodeId(newChild.id);
+    setViewport(v => revealTopic(v, newChild, getCanvasSize()));
     startEditing(newChild.id, newChild.text);
   };
 
@@ -141,12 +144,7 @@ export default function App() {
 
   const handleAutoLayout = () => {
     const organizedNodes = organizeActiveMap();
-    if (!organizedNodes) return;
-
-    // Re-center on root node
-    setTimeout(() => {
-      centerOnRootNode(organizedNodes);
-    }, 120);
+    if (organizedNodes) showWholeMap(organizedNodes);
   };
 
   const handleImportJSON = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -199,14 +197,7 @@ export default function App() {
   });
 
   if (!isReady || !activeMap) {
-    return (
-      <div className="flex w-screen h-screen items-center justify-center bg-slate-50">
-        <div className="flex flex-col items-center gap-3 text-slate-500">
-          <div className="w-10 h-10 rounded-2xl bg-indigo-600 animate-pulse" />
-          <p className="text-sm font-semibold tracking-wide">A carregar Mind Flow…</p>
-        </div>
-      </div>
-    );
+    return <LoadingScreen />;
   }
 
   return (
@@ -260,7 +251,7 @@ export default function App() {
         </Header>
 
         {/* CANVAS EDITOR AREA */}
-        <main className="flex-1 w-full relative overflow-hidden">
+        <main ref={canvasAreaRef} className="flex-1 w-full relative overflow-hidden">
           
           {/* The interactive Mind Map canvas */}
           {activeMap && (
@@ -294,8 +285,9 @@ export default function App() {
             lineType={activeMap.lineType}
             zoom={viewport.zoom}
             onChangeLineType={setLineType}
-            onCenter={() => centerOnRootNode()}
-            setViewport={setViewport}
+            onFit={() => showWholeMap(activeMap.nodes)}
+            onZoomIn={() => zoomFromCentre(ZOOM_STEP)}
+            onZoomOut={() => zoomFromCentre(1 / ZOOM_STEP)}
           />
 
           {/* Active node property Quick Editor drawer overlay (on select) */}

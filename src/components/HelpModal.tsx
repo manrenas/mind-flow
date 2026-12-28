@@ -29,7 +29,7 @@ export default function HelpModal({ onClose }: { onClose: () => void }) {
               Navegando na Tela
             </h4>
             <p>
-              Arrastar o fundo da tela move todo o mapa mental (pan). Use o botão de scroll do mouse ou os botões de <kbd className="bg-slate-100 border px-1 rounded text-xs font-mono font-bold font-sans">+</kbd> e <kbd className="bg-slate-100 border px-1 rounded text-xs font-mono font-bold font-sans">-</kbd> para controlar o Zoom.
+              Arrasta o fundo para mover o mapa, ou usa a roda do rato ou dois dedos no trackpad. Para fazer zoom, usa <kbd className="bg-slate-100 border px-1 rounded text-xs font-mono">Ctrl/Cmd</kbd> com a roda, afasta ou junta dois dedos, ou carrega em <strong>+</strong> e <strong>−</strong>. O botão <strong>Ajustar</strong> mostra o mapa inteiro.
             </p>
           </div>
 

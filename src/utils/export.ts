@@ -1,10 +1,19 @@
 import { MindMap, MindMapNode } from '../types';
+import { getConnectorPath } from './connector';
+import { getEmbeddedFontCSS } from './fonts';
+import { FONT_FAMILY, getBounds, measureTopic } from './measure';
+
+const PADDING = 48;
+const PNG_SCALE = 3;
+/** Limits that every browser accepts for a canvas; iPhones have the lowest one for the area */
+const MAX_PNG_PIXELS = 16_000_000;
+const MAX_PNG_SIDE = 16_000;
 
 /**
  * Triggers a client-side file download.
  */
-export function downloadFile(content: string, filename: string, contentType: string) {
-  const blob = new Blob([content], { type: contentType });
+export function downloadFile(content: string | Blob, filename: string, contentType: string) {
+  const blob = content instanceof Blob ? content : new Blob([content], { type: contentType });
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;
@@ -12,315 +21,141 @@ export function downloadFile(content: string, filename: string, contentType: str
   document.body.appendChild(link);
   link.click();
   document.body.removeChild(link);
-  URL.revokeObjectURL(url);
+  setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }
 
-/**
- * Exports mind map as an SVG file.
- */
-export function exportToSVG(map: MindMap) {
-  if (map.nodes.length === 0) return;
-
-  // Calculate bounding box
-  let minX = Infinity;
-  let minY = Infinity;
-  let maxX = -Infinity;
-  let maxY = -Infinity;
-
-  map.nodes.forEach(n => {
-    minX = Math.min(minX, n.x);
-    minY = Math.min(minY, n.y);
-    maxX = Math.max(maxX, n.x);
-    maxY = Math.max(maxY, n.y);
-  });
-
-  // Adding generous padding
-  const padding = 100;
-  const width = (maxX - minX) + padding * 2;
-  const height = (maxY - minY) + padding * 2;
-
-  // Offset to center coordinates inside the SVG viewBox
-  const dx = -minX + padding;
-  const dy = -minY + padding;
-
-  let svgContent = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}">\n`;
-  
-  // Style defs
-  svgContent += `  <style>
-    .node-text { font-family: 'Plus Jakarta Sans', system-ui, sans-serif; text-anchor: middle; dominant-baseline: middle; }
-    .bold { font-weight: bold; }
-    .italic { font-style: italic; }
-  </style>\n`;
-
-  // Background
-  svgContent += `  <rect width="100%" height="100%" fill="#fafafa"/>\n`;
-
-  // Draw Connections (lines)
-  map.nodes.forEach(node => {
-    if (node.parentId === null) return;
-    const parent = map.nodes.find(n => n.id === node.parentId);
-    if (!parent) return;
-
-    const px = parent.x + dx;
-    const py = parent.y + dy;
-    const cx = node.x + dx;
-    const cy = node.y + dy;
-    
-    const strokeColor = node.lineColor || '#94a3b8';
-    const strokeWidth = node.lineWidth || 2;
-    const dashStyle = node.lineStyle === 'dashed' ? 'stroke-dasharray="6,6"' : node.lineStyle === 'dotted' ? 'stroke-dasharray="2,4"' : '';
-
-    let pathD = '';
-    if (map.lineType === 'straight') {
-      pathD = `M ${px} ${py} L ${cx} ${cy}`;
-    } else if (map.lineType === 'orthogonal') {
-      const midX = px + (cx - px) / 2;
-      pathD = `M ${px} ${py} H ${midX} V ${cy} H ${cx}`;
-    } else { // curved
-      const controlOffset = Math.min(Math.abs(cx - px) * 0.5, 120);
-      const pControlX = px + (cx > px ? controlOffset : -controlOffset);
-      const cControlX = cx - (cx > px ? controlOffset : -controlOffset);
-      pathD = `M ${px} ${py} C ${pControlX} ${py}, ${cControlX} ${cy}, ${cx} ${cy}`;
-    }
-
-    svgContent += `  <path d="${pathD}" fill="none" stroke="${strokeColor}" stroke-width="${strokeWidth}" ${dashStyle}/>\n`;
-  });
-
-  // Draw Nodes
-  map.nodes.forEach(node => {
-    const nx = node.x + dx;
-    const ny = node.y + dy;
-    const fontStyleClass = `${node.isBold ? 'bold' : ''} ${node.isItalic ? 'italic' : ''}`.trim();
-    
-    // Set typical box widths based on font size and text length
-    const estCharWidth = node.fontSize * 0.6;
-    const lines = node.text.split('\n');
-    const longestLine = lines.reduce((max, l) => l.length > max.length ? l : max, '');
-    const nodeW = Math.max(120, longestLine.length * estCharWidth + 30);
-    const nodeH = Math.max(50, lines.length * node.fontSize * 1.3 + 24);
-
-    if (node.shape === 'circle') {
-      const radius = Math.max(50, nodeW / 2);
-      svgContent += `  <circle cx="${nx}" cy="${ny}" r="${radius}" fill="${node.color}" stroke="${node.borderColor}" stroke-width="2"/>\n`;
-    } else if (node.shape === 'pill') {
-      svgContent += `  <rect x="${nx - nodeW / 2}" y="${ny - nodeH / 2}" width="${nodeW}" height="${nodeH}" rx="${nodeH / 2}" fill="${node.color}" stroke="${node.borderColor}" stroke-width="2"/>\n`;
-    } else if (node.shape === 'rectangle') {
-      svgContent += `  <rect x="${nx - nodeW / 2}" y="${ny - nodeH / 2}" width="${nodeW}" height="${nodeH}" rx="0" fill="${node.color}" stroke="${node.borderColor}" stroke-width="2"/>\n`;
-    } else if (node.shape === 'cloud') {
-      svgContent += `  <rect x="${nx - nodeW / 2}" y="${ny - nodeH / 2}" width="${nodeW}" height="${nodeH}" rx="20" stroke-dasharray="4,4" fill="${node.color}" stroke="${node.borderColor}" stroke-width="2"/>\n`;
-    } else { // rounded (default)
-      svgContent += `  <rect x="${nx - nodeW / 2}" y="${ny - nodeH / 2}" width="${nodeW}" height="${nodeH}" rx="12" fill="${node.color}" stroke="${node.borderColor}" stroke-width="2"/>\n`;
-    }
-
-    // Render Text (line wrapped if split)
-    const lineSpacing = node.fontSize * 1.3;
-    const startY = ny - ((lines.length - 1) * lineSpacing) / 2;
-
-    lines.forEach((line, index) => {
-      svgContent += `  <text x="${nx}" y="${startY + index * lineSpacing}" fill="${node.textColor}" font-size="${node.fontSize}" class="node-text ${fontStyleClass}">${escapeXML(line)}</text>\n`;
-    });
-  });
-
-  svgContent += '</svg>';
-  
-  const sanitizedFilename = map.name.trim().toLowerCase().replace(/[^a-z0-9]/g, '_') || 'mapa_mental';
-  downloadFile(svgContent, `${sanitizedFilename}.svg`, 'image/svg+xml');
+/** "Análise de Dados 📊" → "analise_de_dados" */
+export function toFilename(mapName: string): string {
+  const name = mapName
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '_')
+    .replace(/^_+|_+$/g, '');
+  return name || 'mapa_mental';
 }
 
-/**
- * Triggers an offscreen canvas rendering and downloads a high resolution PNG.
- */
-export function exportToPNG(map: MindMap) {
-  if (map.nodes.length === 0) return;
-
-  // Calculate bounding box
-  let minX = Infinity;
-  let minY = Infinity;
-  let maxX = -Infinity;
-  let maxY = -Infinity;
-
-  map.nodes.forEach(n => {
-    minX = Math.min(minX, n.x);
-    minY = Math.min(minY, n.y);
-    maxX = Math.max(maxX, n.x);
-    maxY = Math.max(maxY, n.y);
-  });
-
-  const padding = 100;
-  const width = (maxX - minX) + padding * 2;
-  const height = (maxY - minY) + padding * 2;
-  const dx = -minX + padding;
-  const dy = -minY + padding;
-  const scale = 3;
-
-  const canvas = document.createElement('canvas');
-  canvas.width = Math.ceil(width * scale);
-  canvas.height = Math.ceil(height * scale);
-  const ctx = canvas.getContext('2d');
-  if (!ctx) return;
-
-  // Render at a higher pixel density while preserving the map's logical dimensions.
-  ctx.scale(scale, scale);
-
-  // Background
-  ctx.fillStyle = '#fafafa';
-  ctx.fillRect(0, 0, width, height);
-
-  // Connection Lines
-  map.nodes.forEach(node => {
-    if (node.parentId === null) return;
-    const parent = map.nodes.find(n => n.id === node.parentId);
-    if (!parent) return;
-
-    const px = parent.x + dx;
-    const py = parent.y + dy;
-    const cx = node.x + dx;
-    const cy = node.y + dy;
-
-    ctx.strokeStyle = node.lineColor || '#94a3b8';
-    ctx.lineWidth = node.lineWidth || 2;
-    ctx.lineCap = 'round';
-
-    ctx.beginPath();
-    
-    // Set stroke dash
-    if (node.lineStyle === 'dashed') {
-      ctx.setLineDash([6, 6]);
-    } else if (node.lineStyle === 'dotted') {
-      ctx.setLineDash([2, 4]);
-    } else {
-      ctx.setLineDash([]);
-    }
-
-    if (map.lineType === 'straight') {
-      ctx.moveTo(px, py);
-      ctx.lineTo(cx, cy);
-    } else if (map.lineType === 'orthogonal') {
-      const midX = px + (cx - px) / 2;
-      ctx.moveTo(px, py);
-      ctx.lineTo(midX, py);
-      ctx.lineTo(midX, cy);
-      ctx.lineTo(cx, cy);
-    } else { // curved
-      const controlOffset = Math.min(Math.abs(cx - px) * 0.5, 120);
-      const pControlX = px + (cx > px ? controlOffset : -controlOffset);
-      const cControlX = cx - (cx > px ? controlOffset : -controlOffset);
-      ctx.moveTo(px, py);
-      ctx.bezierCurveTo(pControlX, py, cControlX, cy, cx, cy);
-    }
-    ctx.stroke();
-  });
-
-  // Reset line dash
-  ctx.setLineDash([]);
-
-  // Draw Nodes
-  map.nodes.forEach(node => {
-    const nx = node.x + dx;
-    const ny = node.y + dy;
-
-    // Font settings
-    const fontStyle = `${node.isItalic ? 'italic' : ''} ${node.isBold ? 'bold' : ''} ${node.fontSize}px Plus Jakarta Sans, system-ui, sans-serif`.trim();
-    ctx.font = fontStyle;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-
-    const estCharWidth = node.fontSize * 0.6;
-    const lines = node.text.split('\n');
-    const longestLine = lines.reduce((max, l) => l.length > max.length ? l : max, '');
-    const nodeW = Math.max(120, longestLine.length * estCharWidth + 30);
-    const nodeH = Math.max(50, lines.length * node.fontSize * 1.3 + 24);
-
-    // Node Box Shape
-    ctx.fillStyle = node.color;
-    ctx.strokeStyle = node.borderColor;
-    ctx.lineWidth = 2.5;
-
-    ctx.beginPath();
-    if (node.shape === 'circle') {
-      const r = Math.max(50, nodeW / 2);
-      ctx.arc(nx, ny, r, 0, Math.PI * 2);
-    } else if (node.shape === 'pill') {
-      const radius = nodeH / 2;
-      ctx.roundRect(nx - nodeW / 2, ny - nodeH / 2, nodeW, nodeH, radius);
-    } else if (node.shape === 'rectangle') {
-      ctx.rect(nx - nodeW / 2, ny - nodeH / 2, nodeW, nodeH);
-    } else if (node.shape === 'cloud') {
-      // Draw wavy cloud-like rectangle
-      const radius = 20;
-      ctx.setLineDash([4, 4]);
-      ctx.roundRect(nx - nodeW / 2, ny - nodeH / 2, nodeW, nodeH, radius);
-    } else { // rounded (default)
-      const radius = 12;
-      ctx.roundRect(nx - nodeW / 2, ny - nodeH / 2, nodeW, nodeH, radius);
-    }
-    ctx.fill();
-    ctx.stroke();
-
-    // Reset line dash
-    ctx.setLineDash([]);
-
-    // Draw Texts
-    ctx.fillStyle = node.textColor;
-    const lineSpacing = node.fontSize * 1.3;
-    const startY = ny - ((lines.length - 1) * lineSpacing) / 2;
-
-    lines.forEach((line, index) => {
-      ctx.fillText(line, nx, startY + index * lineSpacing);
-    });
-  });
-
-  // Add a subtle watermark without obscuring the map content.
-  const watermark = 'Mind Flow';
-  const watermarkFontSize = 14;
-  const watermarkPadding = 12;
-  ctx.font = `600 ${watermarkFontSize}px system-ui, sans-serif`;
-  ctx.textAlign = 'right';
-  ctx.textBaseline = 'bottom';
-  const watermarkWidth = ctx.measureText(watermark).width;
-  const watermarkX = width - watermarkPadding;
-  const watermarkY = height - watermarkPadding;
-  const backgroundX = watermarkX - watermarkWidth - watermarkPadding;
-  const backgroundY = watermarkY - watermarkFontSize - 8;
-
-  ctx.fillStyle = 'rgba(15, 23, 42, 0.08)';
-  ctx.beginPath();
-  ctx.roundRect(
-    backgroundX,
-    backgroundY,
-    watermarkWidth + watermarkPadding,
-    watermarkFontSize + 8,
-    6
+/** Pixels per map unit in the PNG: high, but lower in maps too big for a canvas. */
+export function getPNGScale(width: number, height: number): number {
+  return Math.min(
+    PNG_SCALE,
+    MAX_PNG_SIDE / Math.max(width, height),
+    Math.sqrt(MAX_PNG_PIXELS / (width * height))
   );
-  ctx.fill();
-
-  ctx.fillStyle = 'rgba(71, 85, 105, 0.78)';
-  ctx.fillText(watermark, watermarkX, watermarkY);
-
-  // Download
-  try {
-    const dataUrl = canvas.toDataURL('image/png');
-    const link = document.createElement('a');
-    const sanitizedFilename = map.name.trim().toLowerCase().replace(/[^a-z0-9]/g, '_') || 'mapa_mental';
-    link.href = dataUrl;
-    link.download = `${sanitizedFilename}.png`;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-  } catch (err) {
-    console.error('PNG Export failed', err);
-    alert('Erro ao exportar como imagem PNG. Use a exportação em SVG!');
-  }
 }
 
-/**
- * Escapes strings for XML compatibility.
- */
-function escapeXML(str: string): string {
-  return str
+function escapeXML(value: unknown): string {
+  return String(value)
+    .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '')
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&apos;');
+}
+
+function connectorToSVG(parent: MindMapNode, node: MindMapNode, lineType: MindMap['lineType']): string {
+  const dash = node.lineStyle === 'dashed' ? '6,6' : node.lineStyle === 'dotted' ? '2,4' : 'none';
+  return `<path d="${getConnectorPath(parent, node, lineType)}" fill="none" stroke="${escapeXML(
+    node.lineColor || '#94a3b8'
+  )}" stroke-width="${escapeXML(node.lineWidth || 2)}" stroke-dasharray="${dash}"/>`;
+}
+
+function topicToSVG(node: MindMapNode): string {
+  const size = measureTopic(node);
+  const { width, height, borderWidth, lines, lineWidths, lineHeight, baseline } = size;
+  // An SVG stroke is centred on the edge, while the border on screen is inside the box
+  const inset = borderWidth / 2;
+  const textTop = node.y - (lines.length * lineHeight) / 2;
+
+  const box = `<rect x="${node.x - width / 2 + inset}" y="${node.y - height / 2 + inset}" width="${
+    width - borderWidth
+  }" height="${height - borderWidth}" rx="${Math.max(0, size.radius - inset)}" fill="${escapeXML(
+    node.color
+  )}" stroke="${escapeXML(node.borderColor)}" stroke-width="${borderWidth}"${
+    node.shape === 'cloud' ? ' stroke-dasharray="6,4"' : ''
+  } filter="url(#shadow)"/>`;
+
+  // textLength keeps the measured width even where the font is not available
+  const text = lines
+    .map((line, i) =>
+      line.trim()
+        ? `<text x="${node.x - lineWidths[i] / 2}" y="${textTop + i * lineHeight + baseline}" textLength="${
+            lineWidths[i]
+          }" lengthAdjust="spacingAndGlyphs" fill="${escapeXML(node.textColor)}" font-size="${escapeXML(
+            node.fontSize
+          )}" font-weight="${node.isBold ? 700 : 400}" font-style="${
+            node.isItalic ? 'italic' : 'normal'
+          }" xml:space="preserve">${escapeXML(line)}</text>`
+        : ''
+    )
+    .join('');
+
+  return `<g>${box}${text}</g>`;
+}
+
+/** The whole map as an SVG document, drawn with the same measurements as the canvas. */
+export function buildSVG(map: MindMap, { fontCSS = '', watermark = false } = {}) {
+  const bounds = getBounds(map.nodes);
+  const x = bounds.left - PADDING;
+  const y = bounds.top - PADDING;
+  const width = bounds.right - bounds.left + 2 * PADDING;
+  const height = bounds.bottom - bounds.top + 2 * PADDING;
+
+  const byId = new Map(map.nodes.map(n => [n.id, n]));
+  const connectors = map.nodes.map(node => {
+    const parent = node.parentId === null ? undefined : byId.get(node.parentId);
+    return parent ? connectorToSVG(parent, node, map.lineType) : '';
+  });
+  const right = x + width - 12;
+  const bottom = y + height - 12;
+  const mark = `<rect x="${right - 82}" y="${bottom - 22}" width="82" height="22" rx="6" fill="#0f172a" fill-opacity="0.08"/>
+<text x="${right - 41}" y="${bottom - 6}" text-anchor="middle" font-size="14" font-weight="600" fill="#475569" fill-opacity="0.78">Mind Flow</text>`;
+
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${x} ${y} ${width} ${height}" width="${width}" height="${height}" font-family="${escapeXML(FONT_FAMILY)}">
+<defs><style>${fontCSS}</style><filter id="shadow" x="-10%" y="-20%" width="120%" height="150%"><feDropShadow dx="0" dy="3" stdDeviation="2.5" flood-color="#000" flood-opacity="0.12"/></filter></defs>
+<rect x="${x}" y="${y}" width="${width}" height="${height}" fill="#fafafa"/>
+${connectors.join('\n')}
+${map.nodes.map(topicToSVG).join('\n')}
+${watermark ? mark : ''}
+</svg>`;
+  return { svg, width, height };
+}
+
+const getFontCSS = (map: MindMap) => getEmbeddedFontCSS(map.nodes.map(n => n.text).join('') + 'Mind Flow');
+
+/**
+ * Exports mind map as an SVG file.
+ */
+export async function exportToSVG(map: MindMap) {
+  if (map.nodes.length === 0) return;
+  const { svg } = buildSVG(map, { fontCSS: await getFontCSS(map) });
+  downloadFile(svg, `${toFilename(map.name)}.svg`, 'image/svg+xml');
+}
+
+/**
+ * Exports mind map as a high resolution PNG, painted from the same SVG.
+ */
+export async function exportToPNG(map: MindMap) {
+  if (map.nodes.length === 0) return;
+
+  try {
+    const { svg, width, height } = buildSVG(map, { fontCSS: await getFontCSS(map), watermark: true });
+    const image = new Image();
+    image.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+    await image.decode();
+
+    const scale = getPNGScale(width, height);
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.floor(width * scale);
+    canvas.height = Math.floor(height * scale);
+    canvas.getContext('2d')!.drawImage(image, 0, 0, canvas.width, canvas.height);
+
+    const blob = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, 'image/png'));
+    if (!blob) throw new Error('Empty canvas');
+    downloadFile(blob, `${toFilename(map.name)}.png`, 'image/png');
+  } catch (err) {
+    console.error('PNG Export failed', err);
+    alert('Não foi possível exportar a imagem PNG. Experimenta exportar em SVG.');
+  }
 }

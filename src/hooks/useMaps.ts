@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { MindMap, MindMapNode } from '../types';
 import { createDefaultMindMap, COLORS } from '../utils/defaultData';
-import { autoLayoutMindMap } from '../utils/layout';
+import { autoLayoutMindMap, insertTopic, updateTopic } from '../utils/layout';
 import { HistorySnapshot, useHistory } from './useHistory';
 
 const STORAGE_KEY = 'mind_flow_maps';
@@ -190,7 +190,7 @@ export function useMaps() {
       prev.map(m => m.id === activeMapId ? {
         ...m,
         updatedAt: new Date().toISOString(),
-        nodes: m.nodes.map(n => n.id === nodeId ? { ...n, ...updatedProps } : n)
+        nodes: updateTopic(m.nodes, nodeId, updatedProps)
       } : m)
     );
   };
@@ -203,9 +203,6 @@ export function useMaps() {
 
     const parentNode = currentMap.nodes.find(n => n.id === parentId);
     if (!parentNode) return null;
-
-    const existingChildren = currentMap.nodes.filter(n => n.parentId === parentId);
-    const direction = parentNode.x >= 0 ? 1 : -1;
 
     const parentColorKey = Object.keys(COLORS).find(
       k => COLORS[k as keyof typeof COLORS].bg === parentNode.color
@@ -226,8 +223,8 @@ export function useMaps() {
     const newChild: MindMapNode = {
       id: `node-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
       text: 'Novo Tópico',
-      x: Math.round(parentNode.x + 180 * direction),
-      y: Math.round(parentNode.y + existingChildren.length * 64),
+      x: 0, // insertTopic finds the place
+      y: 0,
       parentId,
       color: childBg,
       textColor: childText,
@@ -240,19 +237,12 @@ export function useMaps() {
       lineWidth: 2,
     };
 
+    const nodes = insertTopic(currentMap.nodes, newChild);
     updateMapsState(prev =>
-      prev.map(m =>
-        m.id === mapId
-          ? {
-              ...m,
-              updatedAt: new Date().toISOString(),
-              nodes: [...m.nodes, newChild],
-            }
-          : m
-      )
+      prev.map(m => (m.id === mapId ? { ...m, updatedAt: new Date().toISOString(), nodes } : m))
     );
 
-    return newChild;
+    return nodes.find(n => n.id === newChild.id)!;
   };
 
   // Delete node and its branches. Returns the removed ids, or null if nothing was deleted

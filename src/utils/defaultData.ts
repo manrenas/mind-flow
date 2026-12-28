@@ -1,4 +1,5 @@
 import { MindMap, MindMapNode } from '../types';
+import { autoLayoutMindMap } from './layout';
 
 export const COLORS = {
   purple: { bg: '#8B5CF6', text: '#FFFFFF', border: '#7C3AED' },
@@ -256,7 +257,7 @@ export function createDefaultMindMap(): MindMap {
   return {
     id: 'demo-map',
     name: 'Planejamento do Meu Projeto 🎯',
-    nodes,
+    nodes: autoLayoutMindMap(nodes),
     createdAt: new Date().toISOString(),
     updatedAt: new Date().toISOString(),
     themeColor: '#8B5CF6',

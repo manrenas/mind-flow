@@ -1,5 +1,8 @@
 import React, { useRef, useState, useEffect } from 'react';
 import { MindMapNode, ViewportState } from '../types';
+import { getConnectorPath } from '../utils/connector';
+import { FONT_FAMILY, measureTopic } from '../utils/measure';
+import { zoomAt } from '../utils/viewport';
 import { Plus, Trash, Edit3, Palette } from 'lucide-react';
 
 interface MindMapCanvasProps {
@@ -17,6 +20,8 @@ interface MindMapCanvasProps {
 }
 
 const DRAG_THRESHOLD_PX = 5;
+// A wheel click arrives as a jump of 100 or more; a trackpad pinch, as many small steps
+const MAX_ZOOM_DELTA = 10;
 
 type ActivePointer =
   | {
@@ -54,7 +59,7 @@ export default function MindMapCanvas({
   const containerRef = useRef<HTMLDivElement>(null);
   const viewportRef = useRef(viewport);
   const pointerRef = useRef<ActivePointer | null>(null);
-  const pinchRef = useRef<{ startDistance: number; startZoom: number } | null>(null);
+  const pinchRef = useRef<{ distance: number; x: number; y: number } | null>(null);
   const [isPanning, setIsPanning] = useState(false);
   const [isDraggingNode, setIsDraggingNode] = useState(false);
 
@@ -62,46 +67,33 @@ export default function MindMapCanvas({
     viewportRef.current = viewport;
   }, [viewport]);
 
-  // Center canvas on first load
+  // React registers wheel listeners as passive, which cannot stop the browser's own zoom
   useEffect(() => {
-    if (containerRef.current) {
-      const rect = containerRef.current.getBoundingClientRect();
-      setViewport(prev => ({
-        ...prev,
-        x: rect.width / 2,
-        y: rect.height / 2,
-      }));
-    }
+    const container = containerRef.current;
+    if (!container) return;
+
+    const handleWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      const rect = container.getBoundingClientRect();
+      const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? rect.height : 1;
+      let deltaX = e.deltaX * unit;
+      let deltaY = e.deltaY * unit;
+
+      // Browsers report a trackpad pinch as Ctrl + wheel
+      if (e.ctrlKey || e.metaKey) {
+        const delta = Math.max(-MAX_ZOOM_DELTA, Math.min(MAX_ZOOM_DELTA, deltaY));
+        const point = { x: e.clientX - rect.left, y: e.clientY - rect.top };
+        setViewport(prev => zoomAt(prev, point, prev.zoom * Math.exp(-delta * 0.01)));
+        return;
+      }
+
+      if (e.shiftKey && deltaX === 0) [deltaX, deltaY] = [deltaY, 0];
+      setViewport(prev => ({ ...prev, x: prev.x - deltaX, y: prev.y - deltaY }));
+    };
+
+    container.addEventListener('wheel', handleWheel, { passive: false });
+    return () => container.removeEventListener('wheel', handleWheel);
   }, [setViewport]);
-
-  const handleWheel = (e: React.WheelEvent) => {
-    e.preventDefault();
-    const zoomFactor = 1.1;
-    const current = viewportRef.current;
-    let nextZoom = current.zoom;
-
-    if (e.deltaY < 0) {
-      nextZoom = Math.min(2.5, current.zoom * zoomFactor);
-    } else {
-      nextZoom = Math.max(0.4, current.zoom / zoomFactor);
-    }
-
-    if (!containerRef.current) return;
-
-    const rect = containerRef.current.getBoundingClientRect();
-    const mouseX = e.clientX - rect.left;
-    const mouseY = e.clientY - rect.top;
-
-    setViewport(prev => {
-      const dx = mouseX - prev.x;
-      const dy = mouseY - prev.y;
-      return {
-        zoom: nextZoom,
-        x: mouseX - dx * (nextZoom / prev.zoom),
-        y: mouseY - dy * (nextZoom / prev.zoom),
-      };
-    });
-  };
 
   const handleCanvasPointerDown = (e: React.PointerEvent) => {
     const target = e.target as HTMLElement;
@@ -198,78 +190,40 @@ export default function MindMapCanvas({
     }
   };
 
+  // Two fingers: the distance between them zooms, their middle point moves the map
+  const readPinch = (touches: React.TouchList) => {
+    const [a, b] = [touches[0], touches[1]];
+    const rect = containerRef.current!.getBoundingClientRect();
+    return {
+      distance: Math.max(1, Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY)),
+      x: (a.clientX + b.clientX) / 2 - rect.left,
+      y: (a.clientY + b.clientY) / 2 - rect.top,
+    };
+  };
+
   const handleTouchStart = (e: React.TouchEvent) => {
-    if (e.touches.length === 2) {
-      const [first, second] = [e.touches[0], e.touches[1]];
-      pinchRef.current = {
-        startDistance: Math.hypot(first.clientX - second.clientX, first.clientY - second.clientY),
-        startZoom: viewportRef.current.zoom,
-      };
-    }
+    if (e.touches.length !== 2) return;
+    pinchRef.current = readPinch(e.touches);
+    // The first finger had started to move the map or a topic
+    pointerRef.current = null;
+    setIsPanning(false);
+    setIsDraggingNode(false);
   };
 
   const handleTouchMove = (e: React.TouchEvent) => {
-    if (e.touches.length !== 2 || !containerRef.current || !pinchRef.current) return;
+    const last = pinchRef.current;
+    if (e.touches.length !== 2 || !last) return;
 
-    const [first, second] = [e.touches[0], e.touches[1]];
-    const rect = containerRef.current.getBoundingClientRect();
-    const midpointX = (first.clientX + second.clientX) / 2 - rect.left;
-    const midpointY = (first.clientY + second.clientY) / 2 - rect.top;
-    const currentDistance = Math.hypot(first.clientX - second.clientX, first.clientY - second.clientY);
-    const nextZoom = Math.min(2.5, Math.max(0.4, pinchRef.current.startZoom * (currentDistance / pinchRef.current.startDistance)));
-
-    e.preventDefault();
+    const next = readPinch(e.touches);
+    pinchRef.current = next;
     setViewport(prev => {
-      const dx = midpointX - prev.x;
-      const dy = midpointY - prev.y;
-      return {
-        zoom: nextZoom,
-        x: midpointX - dx * (nextZoom / prev.zoom),
-        y: midpointY - dy * (nextZoom / prev.zoom),
-      };
+      const moved = { ...prev, x: prev.x + next.x - last.x, y: prev.y + next.y - last.y };
+      return zoomAt(moved, next, prev.zoom * (next.distance / last.distance));
     });
   };
 
   const handleTouchEnd = () => {
     pinchRef.current = null;
-  };
-
-  const getConnectorPath = (parent: MindMapNode, child: MindMapNode) => {
-    const px = parent.x;
-    const py = parent.y;
-    const cx = child.x;
-    const cy = child.y;
-
-    if (lineType === 'straight') {
-      return `M ${px} ${py} L ${cx} ${cy}`;
-    }
-
-    if (lineType === 'orthogonal') {
-      const midX = px + (cx - px) / 2;
-      return `M ${px} ${py} H ${midX} V ${cy} H ${cx}`;
-    }
-
-    const controlOffset = Math.min(Math.abs(cx - px) * 0.5, 120);
-    const pControlX = px + (cx > px ? controlOffset : -controlOffset);
-    const cControlX = cx - (cx > px ? controlOffset : -controlOffset);
-
-    return `M ${px} ${py} C ${pControlX} ${py}, ${cControlX} ${cy}, ${cx} ${cy}`;
-  };
-
-  const getNodeShapeClass = (shape: string) => {
-    switch (shape) {
-      case 'circle':
-        return 'rounded-full aspect-square w-24 h-24 flex items-center justify-center';
-      case 'pill':
-        return 'rounded-full px-6 py-3 min-w-[120px]';
-      case 'rectangle':
-        return 'rounded-none px-5 py-3 min-w-[120px]';
-      case 'cloud':
-        return 'rounded-3xl border-dashed border-3 px-6 py-4 min-w-[130px]';
-      case 'rounded':
-      default:
-        return 'rounded-2xl px-5 py-3 min-w-[120px]';
-    }
   };
 
   const stopMenuPointer = (e: React.SyntheticEvent) => {
@@ -290,7 +244,6 @@ export default function MindMapCanvas({
       onTouchMove={handleTouchMove}
       onTouchEnd={handleTouchEnd}
       onTouchCancel={handleTouchEnd}
-      onWheel={handleWheel}
       id="mindmap-main-canvas"
       style={{ touchAction: 'none' }}
     >
@@ -313,7 +266,7 @@ export default function MindMapCanvas({
             return (
               <path
                 key={`line-${node.id}`}
-                d={getConnectorPath(parent, node)}
+                d={getConnectorPath(parent, node, lineType)}
                 fill="none"
                 stroke={node.lineColor || '#94a3b8'}
                 strokeWidth={node.lineWidth || 2}
@@ -332,6 +285,7 @@ export default function MindMapCanvas({
         {nodes.map(node => {
           const isSelected = node.id === selectedNodeId;
           const isRoot = node.parentId === null;
+          const size = measureTopic(node);
 
           return (
             <div
@@ -351,11 +305,17 @@ export default function MindMapCanvas({
                   onStartEditing(node.id);
                 }}
                 className={`
-                  ${getNodeShapeClass(node.shape)}
-                  shadow-md border-2 text-center select-none cursor-pointer flex flex-col justify-center items-center relative
+                  shadow-md text-center select-none cursor-pointer flex flex-col justify-center items-center relative
                   ${isSelected ? 'scale-105 selected-node-pulse border-blue-500' : 'hover:shadow-lg'}
                 `}
                 style={{
+                  width: size.width,
+                  height: size.height,
+                  borderWidth: size.borderWidth,
+                  borderStyle: node.shape === 'cloud' ? 'dashed' : 'solid',
+                  borderRadius: size.radius,
+                  fontFamily: FONT_FAMILY,
+                  lineHeight: `${size.lineHeight}px`,
                   backgroundColor: node.color,
                   color: node.textColor,
                   borderColor: isSelected ? '#3B82F6' : node.borderColor,
@@ -365,9 +325,12 @@ export default function MindMapCanvas({
                 }}
                 id={`node-${node.id}`}
               >
-                <span className="break-words max-w-[200px] pointer-events-none line-clamp-3">
-                  {node.text}
-                </span>
+                {/* Already broken into lines by measureTopic: the browser must not wrap again */}
+                {size.lines.map((line, i) => (
+                  <span key={i} className="block whitespace-pre pointer-events-none">
+                    {line || '\u200b'}
+                  </span>
+                ))}
               </div>
 
               {/* Menu is a sibling of the drag target so it never inherits pointer capture */}

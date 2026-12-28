@@ -1,21 +1,23 @@
 import React from 'react';
 import { Maximize, Minus, Plus } from 'lucide-react';
-import { MindMap, ViewportState } from '../types';
+import { MindMap } from '../types';
 
 interface CanvasControlsProps {
   lineType: MindMap['lineType'];
   zoom: number;
   onChangeLineType: (type: MindMap['lineType']) => void;
-  onCenter: () => void;
-  setViewport: React.Dispatch<React.SetStateAction<ViewportState>>;
+  onFit: () => void;
+  onZoomIn: () => void;
+  onZoomOut: () => void;
 }
 
 export default function CanvasControls({
   lineType,
   zoom,
   onChangeLineType,
-  onCenter,
-  setViewport,
+  onFit,
+  onZoomIn,
+  onZoomOut,
 }: CanvasControlsProps) {
   return (
     <div className="absolute left-4 bottom-4 flex flex-col gap-2 z-20 pointer-events-auto">
@@ -37,19 +39,20 @@ export default function CanvasControls({
         ))}
       </div>
 
-      {/* Quick Map Creator indicator if library empty (fallback check) */}
+      {/* Fit and zoom */}
       <div className="flex items-center gap-1.5">
         <button
-          onClick={onCenter}
-          className="bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 p-2.5 rounded-xl shadow-md transition-all cursor-pointer flex items-center justify-center"
-          title="Centralizar no Tópico Principal"
+          onClick={onFit}
+          className="bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 p-2.5 rounded-xl shadow-md transition-all cursor-pointer flex items-center justify-center gap-1.5 text-xs font-semibold leading-4"
+          title="Mostrar o mapa inteiro"
         >
           <Maximize size={16} />
+          Ajustar
         </button>
 
         <div className="bg-white border border-slate-200 text-slate-700 rounded-xl shadow-md flex items-center divide-x divide-slate-100">
           <button
-            onClick={() => setViewport(v => ({ ...v, zoom: Math.max(0.4, v.zoom / 1.1) }))}
+            onClick={onZoomOut}
             className="p-2.5 hover:bg-slate-50 rounded-l-xl cursor-pointer"
             title="Diminuir Zoom"
           >
@@ -59,7 +62,7 @@ export default function CanvasControls({
             {Math.round(zoom * 100)}%
           </span>
           <button
-            onClick={() => setViewport(v => ({ ...v, zoom: Math.min(2.5, v.zoom * 1.1) }))}
+            onClick={onZoomIn}
             className="p-2.5 hover:bg-slate-50 rounded-r-xl cursor-pointer"
             title="Aumentar Zoom"
           >

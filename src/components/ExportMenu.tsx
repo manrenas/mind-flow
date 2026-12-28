@@ -1,7 +1,7 @@
 import React, { useRef } from 'react';
 import { Download, Upload } from 'lucide-react';
 import { MindMap } from '../types';
-import { downloadFile, exportToPNG, exportToSVG } from '../utils/export';
+import { downloadFile, exportToPNG, exportToSVG, toFilename } from '../utils/export';
 
 interface ExportMenuProps {
   map: MindMap;
@@ -16,8 +16,7 @@ export default function ExportMenu({ map, isOpen, onToggle, onClose, onImport }:
 
   const handleExportJSON = () => {
     const content = JSON.stringify(map, null, 2);
-    const sanitizedFilename = map.name.trim().toLowerCase().replace(/[^a-z0-9]/g, '_') || 'mapa_mental';
-    downloadFile(content, `${sanitizedFilename}.json`, 'application/json');
+    downloadFile(content, `${toFilename(map.name)}.json`, 'application/json');
     onClose();
   };
 
