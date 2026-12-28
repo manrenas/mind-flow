@@ -12,8 +12,9 @@ App web para criar e organizar mapas mentais, sem conta nem servidor. É um site
 
 ## Estrutura
 
-- `src/App.tsx`: estado e composição da interface
-- `src/components/`: canvas, painel de estilo e lista de mapas
+- `src/App.tsx`: liga os hooks aos componentes e guarda o estado da interface
+- `src/hooks/`: mapas e gravação (`useMaps`), desfazer/refazer (`useHistory`), teclado (`useShortcuts`)
+- `src/components/`: topo, menu de exportação, canvas e controlos, painel de estilo, lista de mapas, janelas
 - `src/utils/`: layout automático, exportação e mapa de exemplo
 - `src/types.ts`: formato dos dados
 - `src/**/*.test.ts`: testes unitários; `e2e/`: testes de browser
