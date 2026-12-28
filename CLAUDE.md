@@ -1,0 +1,26 @@
+# Mind Flow
+
+App web para criar e organizar mapas mentais, sem conta nem servidor. É um site estático (React 19, TypeScript, Vite, Tailwind 4) publicado na Vercel: cada push para `main` publica.
+
+## Comandos
+
+- `npm run dev`: servidor de desenvolvimento em http://localhost:3000
+- `npm run lint`: verificação de tipos
+- `npm run build`: build de produção em `dist/` (fora do Git)
+- `npm run preview`: serve o build
+
+## Estrutura
+
+- `src/App.tsx`: estado e composição da interface
+- `src/components/`: canvas, painel de estilo e lista de mapas
+- `src/utils/`: layout automático, exportação e mapa de exemplo
+- `src/types.ts`: formato dos dados
+- `index.css`: Tailwind e animações
+
+## Regras
+
+- Os mapas dos utilizadores vivem em localStorage na chave `mind_flow_maps`. Nunca quebrar mapas existentes; qualquer mudança de formato precisa de migração e teste.
+- Interface em português europeu. O termo é "tópico", nunca "balão" ou "nó".
+- Sem dependências novas sem perguntar.
+- Nenhuma chave de API no código do cliente.
+- Antes de terminar: `npm run lint`, `npm test` e `npm run build`.
