@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { MindMapNode } from '../types';
 import { createDefaultMindMap } from './defaultData';
-import { autoLayoutMindMap, insertTopic, updateTopic } from './layout';
+import { autoLayoutMindMap, editTopic, insertTopic, updateTopic } from './layout';
 import { getBounds, measureTopic } from './measure';
 import { makeTopic, makeVariedMap } from './testMaps';
 
@@ -169,5 +169,31 @@ describe('updateTopic', () => {
     const nodes = makeVariedMap(20); // tópicos empilhados, como num mapa antigo
     const result = updateTopic(nodes, 't3', { color: '#123456' });
     expect(result).toEqual(nodes.map(n => (n.id === 't3' ? { ...n, color: '#123456' } : n)));
+  });
+});
+
+describe('editTopic', () => {
+  const nodes = autoLayoutMindMap(makeVariedMap(40));
+  const apply = (start: MindMapNode[], id: string, steps: Partial<MindMapNode>[]) =>
+    steps.reduce((current, changes) => editTopic(current, id, changes), start);
+
+  it('voltar ao valor inicial repõe as posições exatas, em qualquer tópico', () => {
+    nodes.forEach(({ id, fontSize, text }) => {
+      const grown = apply(nodes, id, [{ fontSize: 20 }, { fontSize: 28 }, { text: 'palavra '.repeat(30) }]);
+      expect(getOverlaps(grown)).toEqual([]);
+      expect(apply(grown, id, [{ text }, { fontSize: 22 }, { fontSize }])).toEqual(nodes);
+    });
+  });
+
+  it('o resultado não depende do caminho feito até ao valor final', () => {
+    const steps = [28, 11, 25, 19].map(fontSize => ({ fontSize }));
+    expect(apply(nodes, 't2', steps)).toEqual(updateTopic(nodes, 't2', { fontSize: 19 }));
+  });
+
+  it('respeita o que foi movido entretanto', () => {
+    const grown = editTopic(nodes, 't2', { fontSize: 28 });
+    const moved = grown.map(n => (n.id === 't5' ? { ...n, x: 5000, y: 5000 } : n));
+    const back = editTopic(moved, 't2', { fontSize: get(nodes, 't2').fontSize });
+    expect(get(back, 't5')).toMatchObject({ x: 5000, y: 5000 });
   });
 });

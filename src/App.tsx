@@ -4,7 +4,7 @@ import { MindMapNode, ViewportState } from './types';
 import { useMaps } from './hooks/useMaps';
 import { useShortcuts } from './hooks/useShortcuts';
 import { onFontsLoaded } from './utils/fonts';
-import { fitView, revealTopic, ZOOM_STEP, zoomAt } from './utils/viewport';
+import { fitView, openingView, revealTopic, ZOOM_STEP, zoomAt } from './utils/viewport';
 import CanvasControls from './components/CanvasControls';
 import EditTopicModal from './components/EditTopicModal';
 import ExportMenu from './components/ExportMenu';
@@ -76,10 +76,10 @@ export default function App() {
     setViewport(v => zoomAt(v, { x: width / 2, y: height / 2 }, v.zoom * factor));
   };
 
-  // Opening a map, in any way, shows all of it
+  // Opening a map, in any way, starts from a legible view of it
   const openMapId = isReady ? activeMap?.id : undefined;
   useLayoutEffect(() => {
-    if (openMapId) showWholeMap(activeMap.nodes);
+    if (openMapId) setViewport(openingView(activeMap.nodes, getCanvasSize()));
   }, [openMapId]);
 
   // A font that arrives late changes the size of the topics: draw them again

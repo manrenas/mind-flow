@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { MindMap, MindMapNode } from '../types';
 import { createDefaultMindMap, COLORS } from '../utils/defaultData';
-import { autoLayoutMindMap, insertTopic, updateTopic } from '../utils/layout';
+import { autoLayoutMindMap, editTopic, insertTopic } from '../utils/layout';
 import { HistorySnapshot, useHistory } from './useHistory';
 
 const STORAGE_KEY = 'mind_flow_maps';
@@ -190,7 +190,7 @@ export function useMaps() {
       prev.map(m => m.id === activeMapId ? {
         ...m,
         updatedAt: new Date().toISOString(),
-        nodes: updateTopic(m.nodes, nodeId, updatedProps)
+        nodes: editTopic(m.nodes, nodeId, updatedProps)
       } : m)
     );
   };

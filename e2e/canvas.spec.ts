@@ -26,7 +26,7 @@ const readBoxes = (page: Page) =>
 
 /** Where a point of the map is on screen, using the transform of the canvas */
 const readView = (page: Page) =>
-  canvas(page).locator('> div').evaluate(el => {
+  canvas(page).locator('> div').first().evaluate(el => {
     const m = new DOMMatrix(getComputedStyle(el).transform);
     return { x: m.e, y: m.f, zoom: m.a };
   });
@@ -204,9 +204,8 @@ test('a roda move o mapa, Ctrl+roda faz zoom no cursor e os botões no centro', 
   expect(errors).toEqual([]);
 });
 
-test('"Ajustar" e abrir um mapa mostram o mapa inteiro', async ({ page }) => {
+test('"Ajustar" mostra o mapa inteiro', async ({ page }) => {
   await openMap(page, makeVariedMap(50).map((n, i) => ({ ...n, x: (i % 7) * 400, y: i * 90 })));
-  await expectAllVisible(page);
   await page.mouse.move(500, 400);
   await page.mouse.wheel(3000, 3000);
   await expect.poll(async () => (await readView(page)).x).toBeLessThan(-1000);
@@ -222,12 +221,128 @@ test('abrir um mapa antigo não lhe muda os dados', async ({ page }) => {
   expect(saved).toEqual(makeVariedMap(20));
 });
 
+/** The menu of the selected topic is all inside the canvas. Returns the size of its buttons. */
+async function expectMenuInside(page: Page) {
+  const area = (await canvas(page).boundingBox())!;
+  const menu = (await page.locator('.node-action-menu').boundingBox())!;
+  expect(menu.x).toBeGreaterThanOrEqual(area.x);
+  expect(menu.y).toBeGreaterThanOrEqual(area.y);
+  expect(menu.x + menu.width).toBeLessThanOrEqual(area.x + area.width);
+  expect(menu.y + menu.height).toBeLessThanOrEqual(area.y + area.height);
+  return page.locator('.node-action-menu button').evaluateAll(buttons =>
+    buttons.map(b => {
+      const { width, height } = b.getBoundingClientRect();
+      return [Math.round(width), Math.round(height)];
+    })
+  );
+}
+
+test('o menu do tópico não muda de tamanho com o zoom nem sai do ecrã', async ({ page }) => {
+  await openMap(page, makeVariedMap(5));
+  await page.getByRole('button', { name: 'Organizar' }).click();
+  await topics(page).nth(1).click();
+  const sizes = await expectMenuInside(page);
+  expect(sizes).toHaveLength(4);
+
+  for (const title of ['Diminuir Zoom', 'Aumentar Zoom']) {
+    const before = (await readView(page)).zoom;
+    for (let i = 0; i < 12; i++) await page.getByTitle(title).click();
+    expect((await readView(page)).zoom).not.toBeCloseTo(before);
+    expect(await expectMenuInside(page)).toEqual(sizes);
+  }
+
+  // The style panel takes part of the canvas away
+  await page.locator('.node-action-menu button').nth(2).click();
+  await expect(page.getByRole('slider').first()).toBeVisible();
+  await expect.poll(async () => (await canvas(page).boundingBox())!.width).toBe(960);
+  await expectMenuInside(page);
+
+  // Even with the topic off screen, in any direction
+  await page.mouse.move(500, 400);
+  for (const [x, y] of [[4000, 0], [-8000, 0], [4000, 4000], [0, -8000]]) {
+    const before = await readView(page);
+    await page.mouse.wheel(x, y);
+    await expect.poll(() => readView(page)).not.toEqual(before);
+    await expectMenuInside(page);
+  }
+});
+
+const readPositions = (page: Page) =>
+  page.evaluate(() =>
+    JSON.parse(localStorage.mind_flow_maps)[0].nodes.map((n: MindMapNode) => [n.id, n.x, n.y])
+  );
+
+test('aumentar a letra ou o texto e voltar atrás repõe as posições exatas', async ({ page }) => {
+  await page.route(/^https?:\/\/(?!localhost)/, route => route.abort());
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Organizar' }).click();
+  const start = await readPositions(page);
+  // A topic with others close by
+  await page.locator('#node-sub-2a').click();
+  /** Topics that are not where they were, apart from the one being changed */
+  const readPushed = async () => {
+    const now = await readPositions(page);
+    return start.filter(([id, x, y]: [string, number, number], i: number) =>
+      id !== 'sub-2a' && (now[i][1] !== x || now[i][2] !== y));
+  };
+  await page.locator('.node-action-menu button').nth(2).click();
+
+  const slider = page.getByRole('slider').first();
+  const fontSize = Number(await slider.inputValue());
+  for (let size = fontSize; size <= 28; size++) await slider.fill(String(size));
+  expect((await readPushed()).length).toBeGreaterThan(0);
+  for (let size = 28; size >= fontSize; size--) await slider.fill(String(size));
+  expect(await readPositions(page)).toEqual(start);
+
+  const input = page.getByPlaceholder('Insira o texto...');
+  const extra = ' com muito mais texto para ocupar várias linhas';
+  await input.press('End');
+  await input.pressSequentially(extra);
+  expect((await readPushed()).length).toBeGreaterThan(0);
+  for (let i = 0; i < extra.length; i++) await input.press('Backspace');
+  expect(await readPositions(page)).toEqual(start);
+});
+
 test.describe('no telemóvel', () => {
-  test.use({ viewport: { width: 390, height: 780 }, hasTouch: true });
+  test.use({ viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true });
+
+  test('o mapa de exemplo abre legível e centrado na raiz', async ({ page }) => {
+    await page.route(/^https?:\/\/(?!localhost)/, route => route.abort());
+    await page.goto('/');
+    await expect(topics(page)).toHaveCount(13);
+    expect((await readView(page)).zoom).toBeCloseTo(0.6);
+    const area = (await canvas(page).boundingBox())!;
+    const root = (await page.locator('#node-root-node').boundingBox())!;
+    expect(root.x + root.width / 2).toBeCloseTo(area.x + area.width / 2, 0);
+    expect(root.y).toBeGreaterThan(area.y + area.height / 4);
+    expect(root.y + root.height).toBeLessThan(area.y + (area.height * 3) / 4);
+
+    await page.getByRole('button', { name: 'Ajustar' }).tap();
+    await expectAllVisible(page);
+    expect((await readView(page)).zoom).toBeLessThan(0.6);
+  });
+
+  test('o menu de qualquer tópico tem alvos de 44 px e cabe no ecrã', async ({ page }) => {
+    await page.route(/^https?:\/\/(?!localhost)/, route => route.abort());
+    await page.goto('/');
+    await expect(topics(page)).toHaveCount(13);
+    await page.getByRole('button', { name: 'Ajustar' }).tap();
+    for (let i = 0; i < 13; i++) {
+      await page.keyboard.press('Escape'); // the menu of the last one could be on top
+      await topics(page).nth(i).tap();
+      for (const [width, height] of await expectMenuInside(page)) {
+        expect(width).toBeGreaterThanOrEqual(44);
+        expect(height).toBeGreaterThanOrEqual(44);
+      }
+      // Nothing covers the buttons
+      for (const button of await page.locator('.node-action-menu button').all()) {
+        await button.tap({ trial: true });
+      }
+    }
+  });
 
   test('a pinça faz zoom entre os dedos e dois dedos movem o mapa', async ({ page }) => {
     await openMap(page, makeVariedMap(5));
-    await expectAllVisible(page);
     const area = (await canvas(page).boundingBox())!;
     const start = await readView(page);
     const cdp = await page.context().newCDPSession(page);

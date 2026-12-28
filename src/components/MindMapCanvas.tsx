@@ -3,7 +3,7 @@ import { MindMapNode, ViewportState } from '../types';
 import { getConnectorPath } from '../utils/connector';
 import { FONT_FAMILY, measureTopic } from '../utils/measure';
 import { zoomAt } from '../utils/viewport';
-import { Plus, Trash, Edit3, Palette } from 'lucide-react';
+import TopicMenu from './TopicMenu';
 
 interface MindMapCanvasProps {
   nodes: MindMapNode[];
@@ -97,7 +97,7 @@ export default function MindMapCanvas({
 
   const handleCanvasPointerDown = (e: React.PointerEvent) => {
     const target = e.target as HTMLElement;
-    if (target.closest('.mind-map-node') || target.closest('button') || target.closest('.node-action-menu')) {
+    if (target.closest('.mind-map-node') || target.closest('.node-action-menu')) {
       return;
     }
 
@@ -117,11 +117,6 @@ export default function MindMapCanvas({
   };
 
   const handleNodePointerDown = (e: React.PointerEvent, node: MindMapNode) => {
-    const target = e.target as HTMLElement;
-    if (target.closest('button') || target.closest('.node-action-menu')) {
-      return;
-    }
-
     e.stopPropagation();
     onSelectNode(node.id);
 
@@ -226,9 +221,7 @@ export default function MindMapCanvas({
     pinchRef.current = null;
   };
 
-  const stopMenuPointer = (e: React.SyntheticEvent) => {
-    e.stopPropagation();
-  };
+  const selectedNode = nodes.find(n => n.id === selectedNodeId);
 
   return (
     <div
@@ -284,7 +277,6 @@ export default function MindMapCanvas({
 
         {nodes.map(node => {
           const isSelected = node.id === selectedNodeId;
-          const isRoot = node.parentId === null;
           const size = measureTopic(node);
 
           return (
@@ -332,74 +324,21 @@ export default function MindMapCanvas({
                   </span>
                 ))}
               </div>
-
-              {/* Menu is a sibling of the drag target so it never inherits pointer capture */}
-              {isSelected && (
-                <div
-                  className="node-action-menu absolute left-1/2 top-full mt-3 -translate-x-1/2 flex items-center bg-white border border-slate-200 shadow-xl rounded-full px-2 py-1.5 gap-1.5 z-50"
-                  onPointerDown={stopMenuPointer}
-                  onPointerUp={stopMenuPointer}
-                >
-                  <button
-                    type="button"
-                    onPointerDown={stopMenuPointer}
-                    onClick={e => {
-                      e.stopPropagation();
-                      onAddChildNode(node.id);
-                    }}
-                    className="p-2 bg-indigo-50 hover:bg-indigo-100 text-indigo-600 rounded-full transition-colors"
-                    title="Adicionar Sub-nó"
-                    aria-label="Adicionar Sub-nó"
-                  >
-                    <Plus size={16} />
-                  </button>
-                  <button
-                    type="button"
-                    onPointerDown={stopMenuPointer}
-                    onClick={e => {
-                      e.stopPropagation();
-                      onStartEditing(node.id);
-                    }}
-                    className="p-2 bg-amber-50 hover:bg-amber-100 text-amber-600 rounded-full transition-colors"
-                    title="Editar Texto"
-                    aria-label="Editar Texto"
-                  >
-                    <Edit3 size={16} />
-                  </button>
-                  <button
-                    type="button"
-                    onPointerDown={stopMenuPointer}
-                    onClick={e => {
-                      e.stopPropagation();
-                      onOpenStylePanel(node.id);
-                    }}
-                    className="p-2 bg-violet-50 hover:bg-violet-100 text-violet-600 rounded-full transition-colors"
-                    title="Estilo do Balão"
-                    aria-label="Estilo do Balão"
-                  >
-                    <Palette size={16} />
-                  </button>
-                  {!isRoot && (
-                    <button
-                      type="button"
-                      onPointerDown={stopMenuPointer}
-                      onClick={e => {
-                        e.stopPropagation();
-                        onDeleteNode(node.id);
-                      }}
-                      className="p-2 bg-rose-50 hover:bg-rose-100 text-rose-600 rounded-full transition-colors"
-                      title="Excluir Nó"
-                      aria-label="Excluir Nó"
-                    >
-                      <Trash size={16} />
-                    </button>
-                  )}
-                </div>
-              )}
             </div>
           );
         })}
       </div>
+
+      {selectedNode && (
+        <TopicMenu
+          topic={selectedNode}
+          viewport={viewport}
+          onAddChild={() => onAddChildNode(selectedNode.id)}
+          onEdit={() => onStartEditing(selectedNode.id)}
+          onOpenStyle={() => onOpenStylePanel(selectedNode.id)}
+          onDelete={() => onDeleteNode(selectedNode.id)}
+        />
+      )}
     </div>
   );
 }

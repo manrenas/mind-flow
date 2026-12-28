@@ -243,3 +243,34 @@ export function updateTopic(
   });
   return result;
 }
+
+interface Edit {
+  nodeId: string;
+  /** The map as it was before the first change, and everything changed in the topic since */
+  start: MindMapNode[];
+  changes: Partial<MindMapNode>;
+}
+
+/** For each map that came out of `editTopic`, the edit it belongs to */
+const edits = new WeakMap<MindMapNode[], Edit>();
+
+/**
+ * Like `updateTopic`, for changes that arrive one after another (a slider, typing). While the
+ * same topic is being changed and nothing else in the map is, positions are always worked out
+ * from the ones at the start. So the steps in between leave no trace, and going back to the
+ * initial value puts everything exactly where it was.
+ */
+export function editTopic(
+  nodes: MindMapNode[],
+  nodeId: string,
+  changes: Partial<MindMapNode>
+): MindMapNode[] {
+  const last = edits.get(nodes);
+  const edit: Edit =
+    last?.nodeId === nodeId
+      ? { ...last, changes: { ...last.changes, ...changes } }
+      : { nodeId, start: nodes, changes };
+  const result = updateTopic(edit.start, nodeId, edit.changes);
+  if (result !== edit.start) edits.set(result, edit);
+  return result;
+}
