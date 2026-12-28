@@ -6,6 +6,7 @@ App web para criar e organizar mapas mentais, sem conta nem servidor. É um site
 
 - `npm run dev`: servidor de desenvolvimento em http://localhost:3000
 - `npm run lint`: verificação de tipos
+- `npm test`: testes unitários (`test:unit`, Vitest) e de browser (`test:e2e`, Playwright; na primeira vez, `npx playwright install chromium`)
 - `npm run build`: build de produção em `dist/` (fora do Git)
 - `npm run preview`: serve o build
 
@@ -15,6 +16,7 @@ App web para criar e organizar mapas mentais, sem conta nem servidor. É um site
 - `src/components/`: canvas, painel de estilo e lista de mapas
 - `src/utils/`: layout automático, exportação e mapa de exemplo
 - `src/types.ts`: formato dos dados
+- `src/**/*.test.ts`: testes unitários; `e2e/`: testes de browser
 - `index.css`: Tailwind e animações
 
 ## Regras

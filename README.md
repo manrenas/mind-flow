@@ -23,6 +23,7 @@ Abre [http://localhost:3000](http://localhost:3000).
 | `npm run build` | Build de produção (`dist/`) |
 | `npm run preview` | Pré-visualizar o build |
 | `npm run lint` | Verificar TypeScript |
+| `npm test` | Testes unitários e de browser (na primeira vez: `npx playwright install chromium`) |
 
 ## Deploy (Vercel)
 
