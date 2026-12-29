@@ -28,46 +28,68 @@ function getCentreLine(parent: MindMapNode, child: MindMapNode, lineType: MindMa
     ? [parent.x + dirX * (p.width / 2 - UNDER_PARENT), parent.y, child.x - dirX * (c.width / 2 - UNDER_CHILD), child.y]
     : [parent.y + dirY * (p.height / 2 - UNDER_PARENT), parent.x, child.y - dirY * (c.height / 2 - UNDER_CHILD), child.x];
 
-  let line: Point[];
+  const line: Point[] = [];
+  const add = (u: number, v: number) => {
+    const [x, y] = sideways ? [u, v] : [v, u];
+    const last = line[line.length - 1];
+    // Two points in the same place have no direction between them
+    if (!last || Math.hypot(x - last[0], y - last[1]) > 0.01) line.push([x, y]);
+  };
   if (lineType === 'straight') {
-    line = [[u1, v1], [u2, v2]];
+    add(u1, v1);
+    add(u2, v2);
   } else if (lineType === 'orthogonal') {
     const middle = (u1 + u2) / 2;
-    line = [[u1, v1], [middle, v1], [middle, v2], [u2, v2]];
+    add(u1, v1);
+    add(middle, v1);
+    add(middle, v2);
+    add(u2, v2);
   } else {
     const bend = (sideways ? dirX : dirY) * Math.min(Math.abs(u2 - u1) * 0.5, MAX_CURVE);
-    line = Array.from({ length: CURVE_POINTS + 1 }, (_, i): Point => {
+    for (let i = 0; i <= CURVE_POINTS; i++) {
       const t = i / CURVE_POINTS;
-      const [a, b, d, e] = [(1 - t) ** 3, 3 * (1 - t) ** 2 * t, 3 * (1 - t) * t ** 2, t ** 3];
-      return [a * u1 + b * (u1 + bend) + d * (u2 - bend) + e * u2, (a + b) * v1 + (d + e) * v2];
-    });
+      const s = 1 - t;
+      const [a, b, d, e] = [s * s * s, 3 * s * s * t, 3 * s * t * t, t * t * t];
+      add(a * u1 + b * (u1 + bend) + d * (u2 - bend) + e * u2, (a + b) * v1 + (d + e) * v2);
+    }
   }
-  const points = sideways ? line : line.map(([u, v]): Point => [v, u]);
-  return points.filter(([x, y], i) => i === 0 || Math.hypot(x - points[i - 1][0], y - points[i - 1][1]) > 0.01);
+  return line;
 }
 
-const format = (value: number) => String(Math.round(value * 100) / 100);
+/** With two decimals at most. Made from whole numbers, which is much faster: it runs in every frame. */
+function format(value: number): string {
+  const cents = Math.round(Math.abs(value) * 100);
+  const sign = value < 0 && cents > 0 ? '-' : '';
+  const decimals = cents % 100;
+  const whole = sign + (cents - decimals) / 100;
+  if (decimals === 0) return whole;
+  return whole + (decimals % 10 === 0 ? `.${decimals / 10}` : decimals < 10 ? `.0${decimals}` : `.${decimals}`);
+}
 const point = (x: number, y: number) => `${format(x)} ${format(y)}`;
 
 /** The outline of a piece of the ribbon, wide as `halfWidth` says at each distance from the start */
 function outline(line: Point[], distances: number[], halfWidth: (distance: number) => number): string {
-  const left: string[] = [];
-  const right: string[] = [];
-  const directions = line.slice(1).map(([x, y], i) => {
-    const [dx, dy] = [x - line[i][0], y - line[i][1]];
-    const length = Math.hypot(dx, dy);
-    return [dx / length, dy / length];
-  });
-  line.forEach(([x, y], i) => {
-    const [ax, ay] = directions[Math.max(0, i - 1)];
-    const [bx, by] = directions[Math.min(directions.length - 1, i)];
+  let left = '';
+  let right = '';
+  let [ax, ay] = [0, 0];
+  for (let i = 0; i < line.length; i++) {
+    const [x, y] = line[i];
+    let [bx, by] = [ax, ay];
+    if (i < line.length - 1) {
+      const [dx, dy] = [line[i + 1][0] - x, line[i + 1][1] - y];
+      const length = Math.hypot(dx, dy);
+      [bx, by] = [dx / length, dy / length];
+      if (i === 0) [ax, ay] = [bx, by];
+    }
     // In a corner the border goes out to where the two sides meet
     const stretch = halfWidth(distances[i]) / Math.max(0.5, 1 + ax * bx + ay * by);
-    const [nx, ny] = [-(ay + by) * stretch, (ax + bx) * stretch];
-    left.push(point(x + nx, y + ny));
-    right.unshift(point(x - nx, y - ny));
-  });
-  return `M${left.join('L')}L${right.join('L')}Z`;
+    const nx = -(ay + by) * stretch;
+    const ny = (ax + bx) * stretch;
+    left += (i === 0 ? 'M' : 'L') + point(x + nx, y + ny);
+    right = 'L' + point(x - nx, y - ny) + right;
+    [ax, ay] = [bx, by];
+  }
+  return `${left}${right}Z`;
 }
 
 const circle = (x: number, y: number, r: number) =>
@@ -92,29 +114,37 @@ export function getConnectorPath(parent: MindMapNode, child: MindMapNode, lineTy
 
   if (child.lineStyle !== 'dashed' && child.lineStyle !== 'dotted') return outline(line, distances, halfWidth);
 
+  let segment = 1; // the pieces are asked for in order, so it only goes forward
   const pointAt = (distance: number): Point => {
-    const i = Math.max(1, distances.findIndex(d => d >= distance));
-    const k = (distance - distances[i - 1]) / (distances[i] - distances[i - 1]);
-    return [line[i - 1][0] + (line[i][0] - line[i - 1][0]) * k, line[i - 1][1] + (line[i][1] - line[i - 1][1]) * k];
+    while (segment < line.length - 1 && distances[segment] < distance) segment++;
+    const [[x1, y1], [x2, y2]] = [line[segment - 1], line[segment]];
+    const k = (distance - distances[segment - 1]) / (distances[segment] - distances[segment - 1]);
+    return [x1 + (x2 - x1) * k, y1 + (y2 - y1) * k];
   };
 
-  const pieces: string[] = [];
+  let path = '';
   for (let from = 0; from < total; ) {
     const half = halfWidth(from);
     if (child.lineStyle === 'dotted') {
       const r = Math.max(1.3, half);
-      pieces.push(circle(...pointAt(from), r));
+      path += circle(...pointAt(from), r);
       from += 2 * r + Math.max(3, 1.2 * r);
     } else {
       const to = Math.min(total, from + Math.max(8, 3 * half));
       if (to - from > 0.5) {
-        const inside = distances.map((_, i) => i).filter(i => distances[i] > from + 0.01 && distances[i] < to - 0.01);
-        pieces.push(
-          outline([pointAt(from), ...inside.map(i => line[i]), pointAt(to)], [from, ...inside.map(i => distances[i]), to], halfWidth)
-        );
+        const piece = [pointAt(from)];
+        const at = [from];
+        for (let i = segment; i < line.length && distances[i] < to - 0.01; i++) {
+          if (distances[i] <= from + 0.01) continue;
+          piece.push(line[i]);
+          at.push(distances[i]);
+        }
+        piece.push(pointAt(to));
+        at.push(to);
+        path += outline(piece, at, halfWidth);
       }
       from = to + Math.max(6, 1.6 * half);
     }
   }
-  return pieces.join('');
+  return path;
 }

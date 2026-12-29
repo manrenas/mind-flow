@@ -1,6 +1,7 @@
+import { readFile } from 'node:fs/promises';
 import { expect, Page, test } from '@playwright/test';
-import { makeTopic } from '../src/utils/testMaps';
-import { makeMap, notice, openList, seedLegacy, settled, topics } from './helpers';
+import { makeTopic, makeVariedMap } from '../src/utils/testMaps';
+import { makeMap, notice, openList, seed, seedLegacy, settled, topics } from './helpers';
 
 const NODES = [
   makeTopic('r', null),
@@ -20,8 +21,8 @@ const readActive = (page: Page) =>
   );
 
 /** Tudo dez vezes mais devagar, para dar tempo de ver a meio */
-const slowDown = (page: Page) =>
-  page.addStyleTag({ content: ':root { --fast: 1.8s !important; --respond: 3.2s !important; --enter: 3.4s !important; --glide: 4.2s !important; }' });
+const slowDown = (page: Page, tokens = '--fast: 1.8s; --respond: 3.2s; --enter: 3.4s; --glide: 4.2s;') =>
+  page.addStyleTag({ content: `:root:root { ${tokens} }` });
 
 test.beforeEach(async ({ page, context }) => {
   await context.route(/^https?:\/\/(?!localhost)/, route => route.abort());
@@ -95,3 +96,161 @@ test('quem pede menos movimento ao sistema não vê nenhuma animação', async (
   await page.keyboard.press('Escape');
   await expectStill();
 });
+
+const canvasOf = (page: Page) => page.locator('#mindmap-main-canvas');
+const organize = (page: Page) => page.getByRole('button', { name: 'Organizar' }).click();
+/** Onde cada tópico está no estado (o que o React desenhou) e onde se vê agora */
+const readPlaces = (page: Page) =>
+  page.locator('[data-topic]').evaluateAll(all =>
+    (all as HTMLElement[]).map(el => {
+      const [dx = 0, dy = 0] = el.style.translate.split(' ').map(v => parseFloat(v) || 0);
+      const [x, y] = [parseFloat(el.style.left), parseFloat(el.style.top)];
+      return { id: el.dataset.topic!, x, y, seenX: x + dx, seenY: y + dy };
+    })
+  );
+const isMoving = (page: Page) => expect(page.locator('[data-moving]')).toHaveCount(1, { timeout: 1000 });
+const toPlaces = (nodes: any[]) => nodes.map(({ id, x, y }) => ({ id, x, y }));
+const readSaved = async (page: Page) => {
+  await expect(page.getByTestId('save-state')).toHaveText('Guardado neste navegador');
+  return toPlaces(await page.evaluate(() => JSON.parse(localStorage.getItem('mind_flow:map:um')!).map.nodes));
+};
+
+test('a meio de "Organizar", o estado, a gravação e a exportação já têm as posições finais', async ({ page }) => {
+  await slowDown(page, '--glide: 4.2s;');
+  await organize(page);
+  await isMoving(page);
+  const downloading = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Exportar' }).click();
+  await page.getByRole('button', { name: /SVG/ }).click();
+  const exported = await readFile((await (await downloading).path())!, 'utf8');
+  const during = await readPlaces(page);
+  await isMoving(page);
+  const saved = await readSaved(page);
+  expect(during.some(p => Math.hypot(p.x - p.seenX, p.y - p.seenY) > 5)).toBe(true);
+  expect(saved).toEqual(toPlaces(during));
+
+  await settled(page);
+  const after = await readPlaces(page);
+  after.forEach(p => expect([p.seenX, p.seenY]).toEqual([p.x, p.y]));
+  expect(toPlaces(after)).toEqual(saved);
+  // A mesma exportação, já com tudo parado
+  const again = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Exportar' }).click();
+  await page.getByRole('button', { name: /SVG/ }).click();
+  expect(await readFile((await (await again).path())!, 'utf8')).toBe(exported);
+  const lines = await page.locator('[data-line]').evaluateAll(all => all.map(l => l.getAttribute('d')));
+  lines.forEach(d => expect(exported).toContain(`d="${d}"`));
+});
+
+test('as ligações acompanham os tópicos em cada fotograma', async ({ page }) => {
+  await slowDown(page);
+  await organize(page);
+  await isMoving(page);
+  await page.waitForTimeout(300);
+  const { off, paths } = await page.evaluate(() => {
+    const paths = [...document.querySelectorAll<SVGPathElement>('[data-line]')];
+    const off = paths.filter(path => {
+      const box = document.getElementById(`node-${path.dataset.line}`)!.getBoundingClientRect();
+      const line = path.getBoundingClientRect();
+      return line.right < box.left - 1 || line.left > box.right + 1 || line.bottom < box.top - 1 || line.top > box.bottom + 1;
+    });
+    return { off: off.length, paths: paths.length };
+  });
+  expect(paths).toBe(4);
+  expect(off).toBe(0);
+});
+
+test('desfazer e refazer a meio dão o resultado final', async ({ page }) => {
+  await slowDown(page);
+  await organize(page);
+  const organized = toPlaces(await readPlaces(page));
+  await isMoving(page);
+  await page.getByRole('button', { name: 'Desfazer' }).click();
+  await isMoving(page);
+  expect(await readSaved(page)).toEqual(toPlaces(NODES));
+  await page.getByRole('button', { name: 'Refazer' }).click();
+  expect(await readSaved(page)).toEqual(organized);
+  await page.getByRole('button', { name: 'Desfazer' }).click();
+  await settled(page);
+  expect(toPlaces(await readPlaces(page))).toEqual(toPlaces(NODES));
+});
+
+test('dois "Organizar" seguidos acabam no mesmo sítio', async ({ page }) => {
+  await organize(page);
+  const first = toPlaces(await readPlaces(page));
+  await organize(page);
+  await settled(page);
+  const after = await readPlaces(page);
+  expect(toPlaces(after)).toEqual(first);
+  after.forEach(p => expect([p.seenX, p.seenY]).toEqual([p.x, p.y]));
+});
+
+test('um tópico novo nasce do pai, e o que se elimina encolhe', async ({ page }) => {
+  await slowDown(page);
+  await page.locator('#node-a').click();
+  await page.keyboard.press('Tab');
+  await isMoving(page);
+  const [parent, born] = [(await readPlaces(page)).find(p => p.id === 'a')!, (await readPlaces(page)).at(-1)!];
+  expect(born.seenX).toBeLessThan(born.x - 20);
+  expect(born.seenX).toBeGreaterThanOrEqual(parent.x);
+  await page.keyboard.press('Enter');
+  await settled(page);
+  await expect(topics(page)).toHaveCount(6);
+
+  await page.locator('#node-a').click();
+  await page.keyboard.press('Delete');
+  await expect(topics(page)).toHaveCount(2); // r e b: o estado muda logo
+  await expect(canvasOf(page).locator('div[data-leaving] > div')).not.toHaveCount(0);
+  await expect(canvasOf(page).locator('[data-leaving]')).toHaveCount(0);
+});
+
+test('ao abrir um mapa, os ramos crescem da raiz', async ({ page }) => {
+  await page.addInitScript(() => addEventListener('DOMContentLoaded', () => document.documentElement.style.setProperty('--grow', '7s')));
+  await page.reload();
+  await isMoving(page);
+  const places = await readPlaces(page);
+  for (const p of places) expect(Math.hypot(p.seenX, p.seenY)).toBeLessThan(Math.hypot(p.x, p.y) + 0.01);
+  expect(toPlaces(places)).toEqual(toPlaces(NODES));
+  // Agarrar um tópico acaba logo com a animação
+  await page.locator('#node-r').hover();
+  await page.mouse.down();
+  await expect(page.locator('[data-moving]')).toHaveCount(0);
+  (await readPlaces(page)).forEach(p => expect([p.seenX, p.seenY]).toEqual([p.x, p.y]));
+});
+
+test('não há um render do React por fotograma', async ({ page }) => {
+  await slowDown(page);
+  await organize(page);
+  await isMoving(page);
+  await page.waitForTimeout(1200); // o render de "Guardado"
+  // Um render que mude alguma coisa mexe em atributos que não são da animação
+  const others = await page.evaluate(async () => {
+    const seen: string[] = [];
+    let moved = 0;
+    const observer = new MutationObserver(all => all.forEach(m => {
+      const el = m.target as Element;
+      if (m.type === 'attributes' && (el.matches('[data-topic], [data-line], .node-action-menu') || el.firstElementChild?.matches('svg'))) moved++;
+      else seen.push(`${m.type} ${m.attributeName}`);
+    }));
+    observer.observe(document.getElementById('root')!, { subtree: true, childList: true, attributes: true, characterData: true });
+    await new Promise(resolve => setTimeout(resolve, 500));
+    return { seen, moved };
+  });
+  expect(others.moved).toBeGreaterThan(20);
+  expect(others.seen).toEqual([]);
+});
+
+for (const [count, moves] of [[150, true], [200, false]] as const) {
+  test(`com ${count} tópicos, "Organizar" ${moves ? 'desliza' : 'vai direto ao sítio'}`, async ({ page, context }) => {
+    await seed(context, { 'mind_flow:map:um': JSON.stringify({ version: 2, rev: 9, base: null, map: makeMap('um', { nodes: makeVariedMap(count) }) }) });
+    await page.reload();
+    await expect(topics(page)).toHaveCount(count);
+    await settled(page);
+    await slowDown(page);
+    await organize(page);
+    await expect(page.locator('[data-moving]')).toHaveCount(moves ? 1 : 0);
+    const places = await readPlaces(page);
+    expect(places.some(p => p.seenX !== p.x)).toBe(moves);
+    expect(await readSaved(page)).toEqual(toPlaces(places));
+  });
+}

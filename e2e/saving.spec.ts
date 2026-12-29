@@ -1,5 +1,5 @@
 import { expect, Page, test } from '@playwright/test';
-import { dump, empty, fill, makeMap, notice, openList, saveState, seedLegacy, title, topics } from './helpers';
+import { dump, empty, fill, makeMap, notice, openList, saveState, seedLegacy, settled, title, topics } from './helpers';
 
 const readMap = async (page: Page, id = 'um') => JSON.parse((await dump(page))[`mind_flow:map:${id}`]).map;
 
@@ -31,6 +31,7 @@ test('escrever de seguida grava uma só vez, e o topo diz o que se passa', async
 });
 
 test('uma alteração contínua nunca fica mais de 2 s por gravar', async ({ page }) => {
+  await settled(page);
   const box = (await page.locator('#node-a').boundingBox())!;
   await page.mouse.move(box.x + 20, box.y + 20);
   await page.mouse.down();

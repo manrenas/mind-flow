@@ -3,6 +3,7 @@ import { Pencil, Plus, Trash } from 'lucide-react';
 import { MindMapNode, ViewportState } from '../types';
 import { iconButton } from './controls';
 import Glass from './Glass';
+import type { MapMotion } from '../hooks/useMapMotion';
 import { useLeaving } from '../utils/motion';
 import { placeMenu, Screen } from '../utils/viewport';
 
@@ -11,6 +12,7 @@ interface TopicMenuProps {
   isHiddenInPhone: boolean;
   viewport: ViewportState;
   getScreen: () => Screen;
+  motion: MapMotion;
   onAddChild: () => void;
   onEdit: () => void;
   onOpenStyle: () => void;
@@ -21,7 +23,7 @@ interface TopicMenuProps {
  * Actions of the selected topic. It lives outside the layer that zooms, so its size on
  * screen is always the same, and it stays inside the canvas wherever the topic is.
  */
-export default function TopicMenu({ topic, isHiddenInPhone, viewport, getScreen, onAddChild, onEdit, onOpenStyle, onDelete }: TopicMenuProps) {
+export default function TopicMenu({ topic, isHiddenInPhone, viewport, getScreen, motion, onAddChild, onEdit, onOpenStyle, onDelete }: TopicMenuProps) {
   const menuRef = useRef<HTMLElement>(null);
   useLeaving(menuRef);
   const placeRef = useRef(() => {});
@@ -32,7 +34,7 @@ export default function TopicMenu({ topic, isHiddenInPhone, viewport, getScreen,
       const menu = menuRef.current;
       if (!menu) return;
       const { x, y } = placeMenu(
-        topic,
+        motion.getShown(topic),
         viewport,
         { width: menu.offsetWidth, height: menu.offsetHeight },
         getScreen()
@@ -46,9 +48,10 @@ export default function TopicMenu({ topic, isHiddenInPhone, viewport, getScreen,
   // The canvas also changes size without a render: window resized, phone rotated, panel opened
   useLayoutEffect(() => {
     const observer = new ResizeObserver(() => placeRef.current());
+    motion.followRef.current = () => placeRef.current();
     observer.observe(menuRef.current!);
     observer.observe(menuRef.current!.parentElement!);
-    return () => observer.disconnect();
+    return () => observer.disconnect(); // `followRef` may already be of the next menu, and this one does nothing
   }, []);
 
   const actions = [

@@ -2,6 +2,7 @@ import React, { useEffect, useLayoutEffect, useReducer, useRef, useState } from 
 import { Sparkles } from 'lucide-react';
 import { MindMapNode, ViewportState } from './types';
 import { useLook } from './hooks/useLook';
+import { useMapMotion } from './hooks/useMapMotion';
 import { useMaps } from './hooks/useMaps';
 import { useNotices } from './hooks/useNotices';
 import { useShortcuts } from './hooks/useShortcuts';
@@ -63,6 +64,7 @@ export default function App() {
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
   const [viewport, setViewport] = useState<ViewportState>({ x: 0, y: 0, zoom: 1 });
   const rootRef = useRef<HTMLDivElement>(null);
+  const motion = useMapMotion({ map: status === 'ready' ? activeMap : undefined });
 
   // Modals & panels
   const [withBranch, setWithBranch] = useState(true);
@@ -82,11 +84,15 @@ export default function App() {
   };
 
   const handleUndo = () => {
-    if (undo()) clearSelection();
+    if (!undo()) return;
+    motion.moveNext('enter');
+    clearSelection();
   };
 
   const handleRedo = () => {
-    if (redo()) clearSelection();
+    if (!redo()) return;
+    motion.moveNext('enter');
+    clearSelection();
   };
 
   /** What the menus cover is read from the page: it has just been changed when this is needed. */
@@ -182,6 +188,7 @@ export default function App() {
   const handleAddChildNode = (parentId: string) => {
     const newChild = addChildNode(parentId);
     if (!newChild) return;
+    motion.moveNext();
     beforeNewRef.current = { selectedNodeId, viewport };
 
     closePanel();
@@ -206,6 +213,7 @@ export default function App() {
   const handleSaveNodeText = () => {
     if (!editingNodeText.trim()) return closeTextEditor();
     endInteraction();
+    motion.moveNext(); // the neighbours make room for the text
     if (editingNodeId === newNodeId) confirmNewNode(editingNodeText);
     else if (editingNodeId) updateNodeProperties(editingNodeId, { text: editingNodeText });
     setIsEditingTextModalOpen(false);
@@ -216,6 +224,7 @@ export default function App() {
   const closeTextEditor = () => {
     if (newNodeId) {
       cancelNewNode();
+      motion.moveNext();
       setSelectedNodeId(beforeNewRef.current.selectedNodeId);
       setViewport(beforeNewRef.current.viewport);
     }
@@ -225,7 +234,9 @@ export default function App() {
 
   const handleAutoLayout = () => {
     const organizedNodes = organizeActiveMap();
-    if (organizedNodes) showWholeMap(organizedNodes);
+    if (!organizedNodes) return;
+    motion.moveNext();
+    showWholeMap(organizedNodes);
   };
 
   const handleImportJSON = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -295,6 +306,7 @@ export default function App() {
           selectedNodeId={selectedNodeId}
           viewport={viewport}
           getScreen={getScreen}
+          motion={motion}
           onSelectNode={nodeId => {
             setSelectedNodeId(nodeId);
             if (nodeId === null) closePanel();

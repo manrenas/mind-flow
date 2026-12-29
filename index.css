@@ -194,6 +194,20 @@ body {
   }
 }
 
+/* The colour, the shape and the selection of a topic. Its position is moved by useMapMotion */
+.topic {
+  transition:
+    background-color var(--respond),
+    border-color var(--respond),
+    color var(--respond),
+    border-radius var(--respond) var(--settle),
+    outline-color var(--fast),
+    outline-offset var(--respond) var(--spring);
+}
+[data-line] {
+  transition: fill var(--respond);
+}
+
 /* A copy that is only seen leaving */
 [data-leaving] {
   pointer-events: none;

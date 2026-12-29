@@ -1,5 +1,5 @@
 import { expect, Page, test } from '@playwright/test';
-import { dump, empty, fill, makeMap, notice, openList, seed, seedLegacy, title, topics } from './helpers';
+import { dump, empty, fill, makeMap, notice, openList, seed, seedLegacy, settled, title, topics } from './helpers';
 
 test.use({ actionTimeout: 3000 });
 
@@ -13,6 +13,7 @@ const deletedSection = (page: Page) => page.getByRole('region', { name: 'Elimina
 const openDeleted = (page: Page) => page.getByRole('button', { name: /^Eliminados/ }).click();
 const deletedNames = (page: Page) => deletedSection(page).getByRole('listitem').locator('p:first-child');
 const dragTopic = async (page: Page) => {
+  await settled(page);
   const box = (await page.locator('#node-a').boundingBox())!;
   await page.mouse.move(box.x + 20, box.y + 20);
   await page.mouse.down();

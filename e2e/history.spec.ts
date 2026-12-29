@@ -1,6 +1,6 @@
 import { expect, Locator, Page, test } from '@playwright/test';
 import { makeTopic } from '../src/utils/testMaps';
-import { dump, makeMap, openList, seedLegacy, title, topics } from './helpers';
+import { dump, makeMap, openList, seedLegacy, title, topics, settled } from './helpers';
 
 const undo = (page: Page) => page.getByRole('button', { name: 'Desfazer' });
 const redo = (page: Page) => page.getByRole('button', { name: 'Refazer' });
@@ -19,6 +19,7 @@ async function expectOneStep(page: Page, before: string[]) {
   await expect(undo(page)).toBeDisabled();
 }
 async function drag(page: Page, topic: Locator, dx: number, dy: number) {
+  await settled(page);
   const box = (await topic.boundingBox())!;
   const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
   await page.mouse.move(x, y);
@@ -81,6 +82,7 @@ test('escrever no painel é um passo, até sair do campo', async ({ page }) => {
 test('um slider com uma pausa a meio é um passo, e repõe as posições exatas', async ({ page }) => {
   const before = await readTopics(page);
   await openPanel(page, 'b');
+  await settled(page);
   const box = (await panel(page).getByRole('slider').first().boundingBox())!;
   const y = box.y + box.height / 2;
   await page.mouse.move(box.x + box.width * 0.2, y);

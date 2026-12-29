@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { expect, Page, test } from '@playwright/test';
 import { makeTopic } from '../src/utils/testMaps';
-import { dump, makeMap, seedLegacy, topics } from './helpers';
+import { makeMap, seedLegacy, settled, topics } from './helpers';
 
 const STYLES = ['solid', 'dashed', 'dotted'] as const;
 const COLORS = ['#ff0000', '#00aa00', '#0000ff'];
@@ -46,6 +46,7 @@ for (const lineType of ['curved', 'straight', 'orthogonal']) {
     await page.goto('/');
     await expect(topics(page)).toHaveCount(4);
 
+    await settled(page);
     const onScreen = await page.locator('#mindmap-main-canvas svg path[data-line]').evaluateAll(paths =>
       paths.map(p => [p.getAttribute('d'), p.getAttribute('fill')])
     );

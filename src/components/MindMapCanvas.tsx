@@ -1,5 +1,6 @@
 import React, { useRef, useState, useEffect } from 'react';
 import { MindMapNode, ViewportState } from '../types';
+import type { MapMotion } from '../hooks/useMapMotion';
 import { getConnectorPath } from '../utils/connector';
 import { FONT_FAMILY, measureTopic } from '../utils/measure';
 import { DEFAULT_LINE_COLOR } from '../utils/palette';
@@ -11,6 +12,7 @@ interface MindMapCanvasProps {
   selectedNodeId: string | null;
   viewport: ViewportState;
   getScreen: () => Screen;
+  motion: MapMotion;
   onSelectNode: (nodeId: string | null) => void;
   onUpdateNodePosition: (nodeId: string, x: number, y: number) => void;
   /** The moves until here were a single drag */
@@ -54,6 +56,7 @@ export default function MindMapCanvas({
   selectedNodeId,
   viewport,
   getScreen,
+  motion,
   onSelectNode,
   onUpdateNodePosition,
   onDragEnd,
@@ -72,6 +75,10 @@ export default function MindMapCanvas({
   const [isPanning, setIsPanning] = useState(false);
   const [isDraggingNode, setIsDraggingNode] = useState(false);
 
+  /** What the hand does is seen at once, and stops any movement */
+  const landRef = useRef(motion.land);
+  landRef.current = motion.land;
+
   useEffect(() => {
     viewportRef.current = viewport;
   }, [viewport]);
@@ -83,6 +90,7 @@ export default function MindMapCanvas({
 
     const handleWheel = (e: WheelEvent) => {
       e.preventDefault();
+      landRef.current();
       const rect = container.getBoundingClientRect();
       const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? rect.height : 1;
       let deltaX = e.deltaX * unit;
@@ -109,6 +117,7 @@ export default function MindMapCanvas({
     if (target.closest('.mind-map-node') || target.closest('.node-action-menu')) {
       return;
     }
+    motion.land();
 
     pointerRef.current = {
       kind: 'pan',
@@ -124,6 +133,7 @@ export default function MindMapCanvas({
 
   const handleNodePointerDown = (e: React.PointerEvent, node: MindMapNode) => {
     e.stopPropagation();
+    motion.land();
     onSelectNode(node.id);
 
     pointerRef.current = {
@@ -209,6 +219,7 @@ export default function MindMapCanvas({
 
   const handleTouchStart = (e: React.TouchEvent) => {
     if (e.touches.length !== 2) return;
+    motion.land();
     pinchRef.current = readPinch(e.touches);
     // The first finger had started to move the map or a topic
     pointerRef.current = null;
@@ -253,6 +264,7 @@ export default function MindMapCanvas({
       style={{ touchAction: 'none' }}
     >
       <div
+        ref={motion.layerRef}
         className="absolute origin-top-left"
         style={{
           transform: `translate(${viewport.x}px, ${viewport.y}px) scale(${viewport.zoom})`,
@@ -286,6 +298,7 @@ export default function MindMapCanvas({
           return (
             <div
               key={node.id}
+              data-topic={node.id}
               className="absolute mind-map-node select-none"
               style={{
                 left: node.x,
@@ -302,7 +315,7 @@ export default function MindMapCanvas({
                 }}
                 className={`
                   shadow-md text-center select-none cursor-pointer flex flex-col justify-center items-center relative
-                  ${isSelected ? 'outline-3 outline-offset-4 outline-accent' : 'hover:shadow-lg'}
+                  topic outline-3 ${isSelected ? 'outline-offset-4 outline-accent' : 'outline-offset-0 outline-transparent hover:shadow-lg'}
                 `}
                 style={{
                   width: size.width,
@@ -340,6 +353,7 @@ export default function MindMapCanvas({
           isHiddenInPhone={isPanelOpen}
           viewport={viewport}
           getScreen={getScreen}
+          motion={motion}
           onAddChild={() => onAddChildNode(selectedNode.id)}
           onEdit={() => onStartEditing(selectedNode.id)}
           onOpenStyle={() => onOpenStylePanel(selectedNode.id)}
