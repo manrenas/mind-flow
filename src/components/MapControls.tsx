@@ -24,7 +24,7 @@ export function LineTypeControl({ lineType, onChangeLineType }: LineTypeControlP
           type="button"
           onClick={() => onChangeLineType(id)}
           aria-pressed={lineType === id}
-          className={`flex-1 min-h-7 px-2.5 text-xs font-semibold rounded-lg transition-colors cursor-pointer ${
+          className={`flex-1 h-7 px-2.5 text-xs font-semibold rounded-lg transition-colors cursor-pointer ${
             lineType === id ? 'bg-slate-800 text-white' : 'text-slate-600 hover:bg-slate-100'
           }`}
         >

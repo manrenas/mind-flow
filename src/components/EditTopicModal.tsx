@@ -23,9 +23,12 @@ export default function EditTopicModal({ text, onChangeText, onSave, onClose }: 
             <FileText size={18} className="text-indigo-600" />
             Editar Texto do Balão
           </h3>
-          <button 
+          <button
+            type="button"
             onClick={onClose}
-            className="text-slate-400 hover:text-slate-600 p-1 rounded-full hover:bg-slate-100 transition-colors"
+            aria-label="Fechar"
+            title="Fechar"
+            className="size-9 shrink-0 flex items-center justify-center rounded-full text-slate-500 hover:bg-slate-100 transition-colors cursor-pointer"
           >
             <X size={18} />
           </button>
@@ -49,14 +52,16 @@ export default function EditTopicModal({ text, onChangeText, onSave, onClose }: 
 
           {/* Emoji Helper Palette */}
           <div>
-            <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-2">
+            <span className="text-xs font-bold text-slate-400 uppercase tracking-wider block mb-2">
               Adicionar Ícone Rápido
             </span>
             <div className="flex flex-wrap gap-1.5">
               {['💡', '🚀', '📊', '💻', '🎯', '🎨', '📢', '✉️', '👥', '🌈', '⚛️', '📝', '🌟', '❤️', '🔥'].map((emoji) => (
                 <button
                   key={`emoji-${emoji}`}
+                  type="button"
                   onClick={() => onChangeText(`${emoji} ${text}`)}
+                  aria-label={`Juntar ${emoji}`}
                   className="w-9 h-9 flex items-center justify-center bg-slate-100 hover:bg-indigo-50 hover:scale-110 rounded-xl text-lg transition-all cursor-pointer"
                 >
                   {emoji}

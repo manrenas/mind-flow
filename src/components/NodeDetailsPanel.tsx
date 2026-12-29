@@ -30,7 +30,7 @@ const LINE_STYLES = [
 ] as const;
 
 const choice = (isActive: boolean) =>
-  `min-h-9 px-3 border rounded-lg text-xs font-medium transition-colors cursor-pointer ${
+  `h-9 px-3 border rounded-lg text-xs font-medium transition-colors cursor-pointer ${
     isActive ? 'bg-indigo-50 border-indigo-400 text-indigo-800' : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
   }`;
 

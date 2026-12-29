@@ -12,7 +12,7 @@ export interface FileActionsProps {
 }
 
 const itemStyle =
-  'w-full min-h-9 px-4 text-left text-sm font-medium flex items-center gap-2.5 cursor-pointer';
+  'w-full h-9 px-4 text-left text-sm font-medium flex items-center gap-2.5 cursor-pointer';
 
 /** Export and import, as items of a menu. */
 export default function FileActions({ map, onImport, onExportError, onDone }: FileActionsProps) {

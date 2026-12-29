@@ -17,7 +17,7 @@ export default function ExportMenu({ isOpen, onToggle, onClose, ...actions }: Ex
         aria-label="Exportar"
         aria-expanded={isOpen}
         title="Exportar ou importar"
-        className="h-9 min-w-9 px-2.5 bg-slate-800 hover:bg-slate-900 text-white rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer shadow-sm"
+        className="h-9 min-w-9 any-pointer-coarse:min-w-11 px-2.5 bg-slate-800 hover:bg-slate-900 text-white rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer shadow-sm"
       >
         <Download size={16} />
         <span className="hidden @2xl:inline">Exportar</span>

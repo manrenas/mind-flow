@@ -61,7 +61,7 @@ export default function MoreMenu({
                   onClose();
                   onOpenHelp();
                 }}
-                className="w-full min-h-9 px-4 text-left text-sm font-medium text-slate-700 hover:bg-slate-50 flex items-center gap-2.5 cursor-pointer"
+                className="w-full h-9 px-4 text-left text-sm font-medium text-slate-700 hover:bg-slate-50 flex items-center gap-2.5 cursor-pointer"
               >
                 <HelpCircle size={16} />
                 Ajuda

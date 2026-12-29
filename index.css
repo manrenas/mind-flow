@@ -17,6 +17,21 @@ body {
   -webkit-tap-highlight-color: transparent;
 }
 
+/* A finger needs more room than a mouse, whatever the size of the screen */
+@layer base {
+  @media (any-pointer: coarse) {
+    button,
+    input,
+    textarea {
+      min-height: 44px;
+    }
+    button,
+    input[type='color'] {
+      min-width: 44px;
+    }
+  }
+}
+
 @keyframes fadeIn {
   from {
     opacity: 0;

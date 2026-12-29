@@ -38,7 +38,7 @@ export default function Header({
   children,
 }: HeaderProps) {
   return (
-    <header className="h-14 md:h-16 shrink-0 bg-white border-b border-slate-200 px-1.5 md:px-4 flex items-center gap-1 md:gap-3 shadow-sm z-30">
+    <header className="h-16 shrink-0 bg-white border-b border-slate-200 px-1.5 md:px-4 flex items-center gap-1 md:gap-3 shadow-sm z-30">
       <button
         type="button"
         onClick={onOpenSidebar}
@@ -83,7 +83,7 @@ export default function Header({
           <button
             type="button"
             onClick={onOrganize}
-            className="h-9 min-w-9 px-2.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+            className="h-9 min-w-9 any-pointer-coarse:min-w-11 px-2.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
             title="Organizar o mapa"
             aria-label="Organizar"
           >

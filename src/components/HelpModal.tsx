@@ -15,9 +15,12 @@ export default function HelpModal({ onClose }: { onClose: () => void }) {
             <HelpCircle size={18} className="text-indigo-600" />
             Como usar o Mind Flow 🧠
           </h3>
-          <button 
+          <button
+            type="button"
             onClick={onClose}
-            className="text-slate-400 hover:text-slate-600 p-1 rounded-full hover:bg-slate-100"
+            aria-label="Fechar"
+            title="Fechar"
+            className="size-9 shrink-0 flex items-center justify-center rounded-full text-slate-500 hover:bg-slate-100 transition-colors cursor-pointer"
           >
             <X size={18} />
           </button>
@@ -75,7 +78,7 @@ export default function HelpModal({ onClose }: { onClose: () => void }) {
         </div>
 
         <div className="px-6 py-4 bg-slate-50 border-t border-slate-100 flex items-center justify-between gap-3">
-          <span className="text-[11px] text-slate-400">
+          <span className="text-xs text-slate-400">
             Desenvolvido por <span className="font-semibold text-slate-600">Renato Rocha</span>
           </span>
           <button

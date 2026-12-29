@@ -249,3 +249,52 @@ test.describe('painel de estilo no telemóvel', () => {
     expect(new Set(shapes).size).toBe(5);
   });
 });
+
+const SCREENS: typeof STATES = {
+  ...STATES,
+  'com a janela de texto': async page => {
+    await page.locator('#node-c').dblclick();
+    return page.locator('textarea');
+  },
+  'com um aviso': async page => {
+    await page.locator('input[type=file]').setInputFiles({ name: 'x.json', mimeType: 'application/json', buffer: Buffer.from('x') });
+    return page.getByTestId('notice');
+  },
+};
+
+test.describe('em ecrãs táteis', () => {
+  test.use({ hasTouch: true });
+
+  for (const [width, height] of [[320, 568], [820, 1180]] as const) {
+    for (const [state, open] of Object.entries(SCREENS)) {
+      test(`a ${width} px, ${state}: alvos de 44 px, letra de 12 px e nomes nos botões de ícone`, async ({ page }) => {
+        await openApp(page, width, height);
+        const opened = await open(page);
+        if (opened) await expect(opened).toBeVisible();
+        await page.waitForTimeout(300);
+        const problems = await page.locator('body').evaluate(body => {
+          const found: string[] = [];
+          for (const el of body.querySelectorAll<HTMLElement>('*')) {
+            if (el.closest('.mind-map-node') || el.closest('svg') || !el.checkVisibility()) continue;
+            const style = getComputedStyle(el);
+            const name = `${el.tagName} ${el.getAttribute('aria-label') ?? el.title} ${el.textContent?.slice(0, 30)}`;
+            if ([...el.childNodes].some(n => n.nodeType === 3 && n.textContent!.trim()) && parseFloat(style.fontSize) < 12) {
+              found.push(`letra de ${style.fontSize}: ${name}`);
+            }
+            if (el.matches('button, input, textarea')) {
+              const { width: w, height: h } = el.getBoundingClientRect();
+              if (w < 43.9 || h < 43.9) found.push(`${Math.round(w)}×${Math.round(h)}: ${name}`);
+              if (parseFloat(style.opacity) === 0 || el.closest('[class*="opacity-0"]') && getComputedStyle(el.closest('[class*="opacity-0"]')!).opacity === '0') {
+                found.push(`invisível: ${name}`);
+              }
+            }
+            const isIconOnly = el.matches('button') && !/[\p{L}]/u.test(el.innerText);
+            if (isIconOnly && !el.getAttribute('aria-label')) found.push(`sem aria-label: ${name}`);
+          }
+          return found;
+        });
+        expect(problems).toEqual([]);
+      });
+    }
+  }
+});

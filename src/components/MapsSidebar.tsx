@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { MindMap } from '../types';
 import { downloadOriginal } from '../utils/export';
 import { Original } from '../utils/mapStore';
-import { Plus, Search, Map, Trash, Copy, Calendar, Download, Folder, ArrowRight } from 'lucide-react';
+import { Plus, Search, Map, Trash, Copy, Calendar, Download, Folder, X } from 'lucide-react';
 
 interface MapsSidebarProps {
   maps: MindMap[];
@@ -62,10 +62,13 @@ export default function MapsSidebar({
           </div>
         </div>
         <button
+          type="button"
           onClick={onClose}
-          className="text-slate-400 hover:text-white p-1 rounded-full hover:bg-slate-800 transition-colors"
+          aria-label="Fechar"
+          title="Fechar"
+          className="size-9 flex items-center justify-center text-slate-400 hover:text-white rounded-full hover:bg-slate-800 transition-colors cursor-pointer"
         >
-          ✕
+          <X size={18} />
         </button>
       </div>
 
@@ -131,21 +134,22 @@ export default function MapsSidebar({
                 </div>
 
                 <div className="flex items-center justify-between pt-1 border-t border-slate-800/30 gap-2">
-                  <div className="flex items-center gap-1 text-[10px] text-slate-400 min-w-0">
-                    <Calendar size={10} className="shrink-0" />
+                  <div className="flex items-center gap-1 text-xs text-slate-400 min-w-0">
+                    <Calendar size={12} className="shrink-0" />
                     <span className="truncate">{formatDate(map.updatedAt)}</span>
                   </div>
 
-                  <div className="flex items-center gap-1.5 opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity">
+                  <div className="flex items-center gap-1.5 any-pointer-fine:md:opacity-0 any-pointer-coarse:opacity-100! group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity">
                     <button
                       onClick={(e) => {
                         e.stopPropagation();
                         onDuplicateMap(map.id);
                       }}
-                      className="p-2 md:p-1 text-slate-400 hover:text-indigo-400 hover:bg-slate-700/50 rounded transition-colors"
+                      aria-label={`Duplicar ${map.name}`}
+                      className="size-8 flex items-center justify-center cursor-pointer text-slate-400 hover:text-indigo-400 hover:bg-slate-700/50 rounded transition-colors"
                       title="Duplicar Mapa"
                     >
-                      <Copy size={13} />
+                      <Copy size={16} />
                     </button>
                     {maps.length > 1 && (
                       <button
@@ -155,10 +159,11 @@ export default function MapsSidebar({
                             onDeleteMap(map.id);
                           }
                         }}
-                        className="p-2 md:p-1 text-slate-400 hover:text-rose-500 hover:bg-slate-700/50 rounded transition-colors"
+                        aria-label={`Eliminar ${map.name}`}
+                        className="size-8 flex items-center justify-center cursor-pointer text-slate-400 hover:text-rose-500 hover:bg-slate-700/50 rounded transition-colors"
                         title="Excluir Mapa"
                       >
-                        <Trash size={13} />
+                        <Trash size={16} />
                       </button>
                     )}
                   </div>
@@ -171,14 +176,14 @@ export default function MapsSidebar({
         {originals.length > 0 && (
           <section className="pt-4 px-3" aria-label="Originais guardados">
             <h3 className="text-xs font-semibold text-slate-300">Originais guardados</h3>
-            <p className="text-[11px] text-slate-400 mt-0.5 mb-2">
+            <p className="text-xs text-slate-400 mt-0.5 mb-2">
               Cópias dos mapas que estavam estragados, tal como estavam.
             </p>
             <ul className="space-y-2">
               {originals.map((original, i) => (
                 <li key={i} className="rounded-xl bg-slate-800/50 p-3">
                   <p className="text-sm font-semibold leading-tight truncate">{original.name}</p>
-                  <p className="text-[11px] text-slate-400 mt-0.5">
+                  <p className="text-xs text-slate-400 mt-0.5">
                     {original.createdAt && `${formatDate(original.createdAt)} · `}
                     {original.problems.join('; ')}
                   </p>
@@ -199,10 +204,10 @@ export default function MapsSidebar({
 
       {/* Footer Info */}
       <div className="p-4 border-t border-slate-800 bg-slate-950/40 text-center space-y-1">
-        <span className="text-[10px] text-slate-500 font-medium tracking-wider uppercase block">
+        <span className="text-xs text-slate-500 font-medium tracking-wider uppercase block">
           Mind Flow v1.0.2
         </span>
-        <span className="text-[11px] text-slate-400 block">
+        <span className="text-xs text-slate-400 block">
           Desenvolvido por <span className="text-slate-300 font-semibold">Renato Rocha</span>
         </span>
       </div>
