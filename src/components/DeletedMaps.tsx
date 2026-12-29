@@ -49,7 +49,7 @@ export default function DeletedMaps({ deleted, onRestore, onErase }: DeletedMaps
         className={`w-full justify-between! px-3! ${plainButton}`}
       >
         Eliminados ({deleted.length})
-        <ChevronDown size={16} className={`transition-transform ${isOpen ? 'rotate-180' : ''}`} />
+        <ChevronDown size={16} className={`transition-[rotate] duration-(--respond) ease-spring ${isOpen ? 'rotate-180' : ''}`} />
       </button>
 
       {isOpen && (

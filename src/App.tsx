@@ -96,8 +96,10 @@ export default function App() {
     const covered = { top: 0, right: 0, bottom: 0, left: 0 };
     // `offset…` does not count the animations
     root?.querySelectorAll<HTMLElement>('[data-covers]').forEach(el => {
-      const { offsetTop: top, offsetLeft: left, offsetWidth, offsetHeight } = el;
-      if (offsetHeight === 0) return;
+      const { offsetLeft: left, offsetWidth, offsetHeight } = el;
+      if (offsetHeight === 0 || getComputedStyle(el).getPropertyValue('--covers')) return;
+      // A panel that is changing its height says which one it will have. In a phone it grows upwards
+      const top = el.offsetTop + offsetHeight - Number(el.dataset.height ?? offsetHeight);
       if (el.dataset.covers === 'top') covered.top = Math.max(covered.top, top + offsetHeight);
       else if (el.dataset.covers === 'bottom' || offsetWidth > width * 0.7) covered.bottom = Math.max(covered.bottom, height - top);
       else if (left < width - left - offsetWidth) covered.left = left + offsetWidth;
@@ -280,7 +282,9 @@ export default function App() {
     onZoomIn: () => zoomFromCentre(ZOOM_STEP),
     onZoomOut: () => zoomFromCentre(1 / ZOOM_STEP),
   };
-  const isInPhoneWithPanel = visiblePanel ? 'phone:hidden' : '';
+  const isInPhoneWithPanel = visiblePanel
+    ? 'phone:invisible phone:opacity-0 phone:translate-y-[130%] phone:[--covers:nothing]'
+    : '';
 
   return (
     <div ref={rootRef} className="fixed inset-0 overflow-hidden antialiased">
@@ -323,7 +327,7 @@ export default function App() {
       {/* In a computer it moves to what the panel leaves free; in a phone the panel takes its place */}
       <div
         data-covers="bottom"
-        className={`absolute z-20 bottom-[max(.75rem,env(safe-area-inset-bottom))] left-[max(.75rem,env(safe-area-inset-left))] right-[max(.75rem,env(safe-area-inset-right))] @container pointer-events-none ${isInPhoneWithPanel} ${
+        className={`absolute z-20 bottom-[max(.75rem,env(safe-area-inset-bottom))] left-[max(.75rem,env(safe-area-inset-left))] right-[max(.75rem,env(safe-area-inset-right))] @container pointer-events-none transition-[translate,opacity,visibility,left,right] duration-(--enter) ease-(--settle) ${isInPhoneWithPanel} ${
           visiblePanel === 'maps' ? 'desk:left-[22.5rem]' : visiblePanel ? 'desk:right-[22.5rem]' : ''
         }`}
       >
@@ -339,7 +343,7 @@ export default function App() {
             onFit={() => showWholeMap(activeMap.nodes)}
           />
           {!selectedNodeId && (
-            <Glass className="col-start-3 justify-self-end ml-3 hidden desk:@min-[62rem]:flex items-center gap-2 px-4 py-3 animate-fade-in">
+            <Glass className="col-start-3 justify-self-end ml-3 hidden desk:@min-[62rem]:flex items-center gap-2 px-4 py-3 enter-fade">
               <Sparkles size={16} className="shrink-0" />
               <p className="text-xs font-semibold">Dica: faz duplo clique num tópico para editar o texto.</p>
             </Glass>

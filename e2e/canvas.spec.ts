@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { expect, Page, test } from '@playwright/test';
 import type { MindMapNode } from '../src/types';
 import { makeTopic, makeVariedMap } from '../src/utils/testMaps';
+import { settled } from './helpers';
 
 const topics = (page: Page) => page.locator('.mind-map-node > [id^="node-"]');
 const waitUntilSaved = (page: Page) => expect(page.getByTestId('save-state')).toHaveText('Guardado neste navegador');
@@ -17,20 +18,24 @@ async function openMap(page: Page, nodes: MindMapNode[], name = 'Análise de Tes
 }
 
 /** Position and size on screen of every topic */
-const readBoxes = (page: Page) =>
-  topics(page).evaluateAll(items =>
+const readBoxes = async (page: Page) => {
+  await settled(page);
+  return topics(page).evaluateAll(items =>
     items.map(item => {
       const { left, top, right, bottom, width, height } = item.getBoundingClientRect();
       return { id: item.id, left, top, right, bottom, width, height };
     })
   );
+};
 
 /** Where a point of the map is on screen, using the transform of the canvas */
-const readView = (page: Page) =>
-  canvas(page).locator('> div').first().evaluate(el => {
+const readView = async (page: Page) => {
+  await settled(page);
+  return canvas(page).locator('> div').first().evaluate(el => {
     const m = new DOMMatrix(getComputedStyle(el).transform);
     return { x: m.e, y: m.f, zoom: m.a };
   });
+};
 
 async function expectNoOverlap(page: Page) {
   const boxes = await readBoxes(page);
@@ -228,6 +233,7 @@ test('abrir um mapa antigo não lhe muda os dados', async ({ page }) => {
 
 /** The menu of the selected topic is all inside the canvas. Returns the size of its buttons. */
 async function expectMenuInside(page: Page) {
+  await settled(page);
   const area = (await canvas(page).boundingBox())!;
   const menu = (await page.locator('.node-action-menu').boundingBox())!;
   expect(menu.x).toBeGreaterThanOrEqual(area.x);

@@ -3,6 +3,7 @@ import { Pencil, Plus, Trash } from 'lucide-react';
 import { MindMapNode, ViewportState } from '../types';
 import { iconButton } from './controls';
 import Glass from './Glass';
+import { useLeaving } from '../utils/motion';
 import { placeMenu, Screen } from '../utils/viewport';
 
 interface TopicMenuProps {
@@ -22,6 +23,7 @@ interface TopicMenuProps {
  */
 export default function TopicMenu({ topic, isHiddenInPhone, viewport, getScreen, onAddChild, onEdit, onOpenStyle, onDelete }: TopicMenuProps) {
   const menuRef = useRef<HTMLElement>(null);
+  useLeaving(menuRef);
   const placeRef = useRef(() => {});
 
   // Its position needs its real size, so it is only set after rendering and before painting
@@ -68,7 +70,7 @@ export default function TopicMenu({ topic, isHiddenInPhone, viewport, getScreen,
   return (
     <Glass
       ref={menuRef}
-      className={`node-action-menu absolute z-20 flex items-center p-1 gap-0.5 ${isHiddenInPhone ? 'phone:hidden' : ''}`}
+      className={`node-action-menu enter-menu absolute z-20 flex items-center p-1 gap-0.5 ${isHiddenInPhone ? 'phone:hidden' : ''}`}
       onPointerDown={stopPointer}
       onPointerUp={stopPointer}
     >

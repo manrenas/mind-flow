@@ -83,7 +83,7 @@ export default function Header({ mapName, isPersistent, saveState, openPanel, on
           onClick={() => onTogglePanel('more')}
           aria-expanded={isMoreOpen}
           title="Exportar ou importar"
-          className="hidden desk:flex h-11 px-3 items-center gap-2 rounded-2xl text-sm font-semibold hover:bg-soft transition-colors cursor-pointer"
+          className="hidden desk:flex h-11 px-3 items-center gap-2 rounded-2xl text-sm font-semibold hover:bg-soft cursor-pointer"
         >
           <Download size={18} />
           Exportar

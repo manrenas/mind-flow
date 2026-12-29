@@ -1,26 +1,47 @@
-import React from 'react';
+import React, { useLayoutEffect, useRef } from 'react';
+import { play } from '../utils/motion';
 
 /** The pieces that the panels, the bars and the windows are made of */
 
 /** A button that is only an icon. It needs an `aria-label`. */
 export const iconButton =
-  'size-11 shrink-0 flex items-center justify-center rounded-2xl hover:bg-soft transition-colors cursor-pointer disabled:opacity-35 disabled:bg-transparent disabled:cursor-default';
+  'size-11 shrink-0 flex items-center justify-center rounded-2xl hover:bg-soft cursor-pointer disabled:opacity-35 disabled:bg-transparent disabled:cursor-default';
 
 /** An item of a list or menu */
 export const listButton =
-  'w-full min-h-11 px-3 flex items-center gap-3 rounded-2xl text-left text-sm font-semibold hover:bg-soft transition-colors cursor-pointer';
+  'w-full min-h-11 px-3 flex items-center gap-3 rounded-2xl text-left text-sm font-semibold hover:bg-soft cursor-pointer';
 
 export const mainButton =
-  'min-h-11 px-5 flex items-center justify-center gap-2 rounded-2xl bg-accent text-on-accent text-sm font-semibold cursor-pointer active:scale-95 transition-transform';
+  'min-h-11 px-5 flex items-center justify-center gap-2 rounded-2xl bg-accent text-on-accent text-sm font-semibold cursor-pointer';
 
 export const plainButton =
-  'min-h-11 px-4 flex items-center justify-center gap-2 rounded-2xl text-sm font-semibold hover:bg-soft transition-colors cursor-pointer';
+  'min-h-11 px-4 flex items-center justify-center gap-2 rounded-2xl text-sm font-semibold hover:bg-soft cursor-pointer';
 
 export const dangerButton =
   'min-h-11 px-4 flex items-center justify-center gap-2 rounded-2xl bg-danger text-on-danger text-sm font-semibold cursor-pointer';
 
 export const textField =
   'w-full min-h-11 rounded-2xl bg-field px-3.5 text-base ring-[1.5px] ring-inset ring-line placeholder:text-muted select-text';
+
+/** One of the options of a group, with a pill under the one that is chosen */
+export const segment = 'relative isolate flex-1 h-11 px-2 rounded-xl text-sm font-semibold cursor-pointer';
+export const Pill = () => <span data-pill className="absolute inset-0 -z-10 rounded-xl bg-raised shadow-sm" />;
+
+/** For the group: when the choice changes, the pill slides from the last one. */
+export function useSlidingPill(value: string | null) {
+  const ref = useRef<HTMLDivElement>(null);
+  const lastRef = useRef<number | null>(null);
+  useLayoutEffect(() => {
+    const pill = ref.current!.querySelector('[data-pill]');
+    const left = (pill?.parentElement as HTMLElement | undefined)?.offsetLeft ?? null;
+    const last = lastRef.current;
+    lastRef.current = left;
+    if (last !== null && left !== null && last !== left) {
+      play(pill, [{ translate: `${last - left}px 0` }, { translate: '0 0' }], 'enter', 'settle');
+    }
+  }, [value]);
+  return ref;
+}
 
 interface SegmentedProps<T extends string> {
   label: string;
@@ -31,16 +52,18 @@ interface SegmentedProps<T extends string> {
 
 /** One choice among a few */
 export function Segmented<T extends string>({ label, options, value, onChange }: SegmentedProps<T>) {
+  const ref = useSlidingPill(value);
   return (
-    <div role="group" aria-label={label} className="flex p-1 rounded-[1.1rem] bg-soft">
+    <div ref={ref} role="group" aria-label={label} className="flex p-1 rounded-[1.1rem] bg-soft">
       {options.map(option => (
         <button
           key={option.id}
           type="button"
           aria-pressed={option.id === value}
           onClick={() => onChange(option.id)}
-          className="flex-1 h-11 px-2 rounded-xl text-sm font-semibold cursor-pointer aria-pressed:bg-raised aria-pressed:shadow-sm"
+          className={segment}
         >
+          {option.id === value && <Pill />}
           {option.label}
         </button>
       ))}

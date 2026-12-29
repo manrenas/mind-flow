@@ -335,6 +335,7 @@ export default function MindMapCanvas({
 
       {selectedNode && (
         <TopicMenu
+          key={selectedNode.id}
           topic={selectedNode}
           isHiddenInPhone={isPanelOpen}
           viewport={viewport}

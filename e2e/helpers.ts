@@ -20,6 +20,12 @@ export const makeMap = (id: string, props: object = {}) => ({
   ...props,
 });
 
+/** Espera que tudo o que está a mexer chegue ao sítio */
+export const settled = (page: Page) =>
+  page.waitForFunction(
+    () => !document.querySelector('[data-moving]') && !document.getAnimations().some(a => a.playState === 'running' || a.pending)
+  );
+
 /** Põe dados no armazenamento antes de a app abrir, uma só vez */
 export async function seed(context: BrowserContext, data: Record<string, string>) {
   const page = await context.newPage();

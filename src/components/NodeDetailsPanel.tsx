@@ -1,9 +1,10 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Bold, Italic } from 'lucide-react';
 import { MindMapNode } from '../types';
 import { textOn } from '../utils/color';
 import { DEFAULT_LINE_COLOR, PALE_COLORS, SOLID_COLORS, TEXT_COLORS } from '../utils/palette';
-import { ColorField, Segmented, Slider, Switch, textField } from './controls';
+import { play, pop } from '../utils/motion';
+import { ColorField, Pill, segment, Segmented, Slider, Switch, textField, useSlidingPill } from './controls';
 import Panel from './Panel';
 
 interface NodeDetailsPanelProps {
@@ -42,7 +43,10 @@ function Swatches({ label, colors, value, onChange }: { label: string; colors: s
         <button
           key={color}
           type="button"
-          onClick={() => onChange(color)}
+          onClick={e => {
+            onChange(color);
+            pop(e.currentTarget.firstElementChild);
+          }}
           aria-label={`Cor ${color}`}
           aria-pressed={isSame(color, value)}
           className="group h-11 desk:h-12 flex items-center justify-center rounded-full cursor-pointer"
@@ -111,6 +115,31 @@ export default function NodeDetailsPanel({
   const [chosenTab, setTab] = useState<Tab>('Cor');
   const tab = tabs.includes(chosenTab) ? chosenTab : 'Cor';
 
+  const tabsRef = useSlidingPill(tab);
+
+  // The panel goes to its new height, and what is in the tab comes in from the side it is on
+  const lastRef = useRef({ tab, height: 0 });
+  useLayoutEffect(() => {
+    const panel = panelRef.current!;
+    const last = lastRef.current;
+    const height = panel.offsetHeight;
+    lastRef.current = { tab, height };
+    if (last.tab === tab) return;
+
+    const resize = last.height !== height && play(panel, [{ height: `${last.height}px` }, { height: `${height}px` }], 'enter', 'settle');
+    if (resize) {
+      panel.dataset.height = String(height); // for who needs to know how much it will cover
+      resize.onfinish = resize.oncancel = () => delete panel.dataset.height;
+    }
+    const side = tabs.indexOf(tab) > tabs.indexOf(last.tab) ? 14 : -14;
+    [...document.getElementById('separador')!.children].forEach((part, i) =>
+      play(part, [{ opacity: 0, translate: `${side}px 0` }, { opacity: 1, translate: '0 0' }], 'enter', 'settle', {
+        delay: i * 30,
+        fill: 'backwards',
+      })
+    );
+  });
+
   const handleTabKey = (e: React.KeyboardEvent) => {
     const step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
     if (!step) return;
@@ -126,7 +155,7 @@ export default function NodeDetailsPanel({
 
   return (
     <Panel ref={panelRef} title="Estilo do tópico" isHalf onClose={onClose}>
-      <div role="tablist" aria-label="Estilo" onKeyDown={handleTabKey} className="flex p-1 rounded-[1.1rem] bg-soft">
+      <div ref={tabsRef} role="tablist" aria-label="Estilo" onKeyDown={handleTabKey} className="flex p-1 rounded-[1.1rem] bg-soft">
         {tabs.map(name => (
           <button
             key={name}
@@ -137,8 +166,9 @@ export default function NodeDetailsPanel({
             aria-controls="separador"
             tabIndex={name === tab ? 0 : -1}
             onClick={() => setTab(name)}
-            className="flex-1 h-11 px-1.5 rounded-xl text-sm font-semibold cursor-pointer aria-selected:bg-raised aria-selected:shadow-sm"
+            className={segment}
           >
+            {name === tab && <Pill />}
             {name}
           </button>
         ))}
@@ -196,7 +226,10 @@ export default function NodeDetailsPanel({
                 key={id}
                 type="button"
                 aria-pressed={node.shape === id}
-                onClick={() => onUpdateNode({ shape: id })}
+                onClick={e => {
+                  onUpdateNode({ shape: id });
+                  pop(e.currentTarget.firstElementChild);
+                }}
                 className="min-w-0 py-3 flex flex-col items-center gap-2 rounded-2xl text-xs font-semibold cursor-pointer hover:bg-soft aria-pressed:bg-accent aria-pressed:text-on-accent"
               >
                 <span data-shape={id} className={`block border-[2.5px] border-current ${preview}`} />

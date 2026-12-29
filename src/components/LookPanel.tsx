@@ -1,5 +1,6 @@
 import React from 'react';
 import { DEFAULT_LOOK, Look, THEMES, withBackground } from '../utils/theme';
+import { pop } from '../utils/motion';
 import { ColorField, plainButton, Segmented, Slider, Switch } from './controls';
 import Panel from './Panel';
 
@@ -29,7 +30,10 @@ export default function LookPanel({ look, onChange, onClose }: LookPanelProps) {
             key={name}
             type="button"
             aria-pressed={look.theme === name}
-            onClick={() => onChange({ theme: name, colors })}
+            onClick={e => {
+              onChange({ theme: name, colors });
+              pop(e.currentTarget.firstElementChild);
+            }}
             className="group min-w-0 p-1 flex flex-col items-center gap-1.5 rounded-2xl text-xs font-semibold cursor-pointer"
           >
             <span

@@ -1,5 +1,6 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useImperativeHandle, useRef } from 'react';
 import { X } from 'lucide-react';
+import { useLeaving } from '../utils/motion';
 import { iconButton } from './controls';
 import Glass from './Glass';
 
@@ -16,6 +17,9 @@ interface PanelProps {
 
 /** A panel over the map. Only one is open at a time. */
 export default function Panel({ title, side = 'right', isHalf, onClose, children, ref }: PanelProps) {
+  const panelRef = useRef<HTMLElement>(null);
+  useLeaving(panelRef);
+  useImperativeHandle(ref, () => panelRef.current!);
   // Whoever uses the keyboard goes back to where they were
   const openerRef = useRef(document.activeElement as HTMLElement | null);
   const bodyRef = useRef<HTMLDivElement>(null);
@@ -32,14 +36,14 @@ export default function Panel({ title, side = 'right', isHalf, onClose, children
   return (
     <Glass
       as="aside"
-      ref={ref}
+      ref={panelRef}
       aria-label={title}
       data-covers="panel"
       style={{ '--r': '28px' } as React.CSSProperties}
-      className={`absolute z-40 flex flex-col animate-slide-up
+      className={`absolute z-40 flex flex-col enter-panel
         phone:inset-x-3 phone:bottom-[max(.75rem,env(safe-area-inset-bottom))] ${isHalf ? 'phone:max-h-1/2' : 'phone:max-h-[min(72%,35rem)]'}
         lying:left-auto lying:right-[max(.75rem,env(safe-area-inset-right))] lying:top-3 lying:bottom-3 lying:w-82 lying:max-h-none
-        desk:top-21 desk:w-84 desk:max-h-[calc(100%-6.5rem)] ${side === 'left' ? 'desk:left-3' : 'desk:right-3'}`}
+        desk:top-21 desk:w-84 desk:max-h-[calc(100%-6.5rem)] ${side === 'left' ? 'desk:left-3 [--from-x:10%]' : 'desk:right-3'}`}
     >
       <div className="shrink-0 flex items-center justify-between pl-5 pr-2 pt-2">
         <h2 className="font-title font-bold text-lg truncate">{title}</h2>

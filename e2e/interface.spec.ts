@@ -1,5 +1,6 @@
 import { expect, Locator, Page, test } from '@playwright/test';
 import { makeTopic } from '../src/utils/testMaps';
+import { settled } from './helpers';
 
 const NAME = 'Planeamento completo do segundo semestre de Biologia e Química'.slice(0, 60);
 const SIZES = [
@@ -74,7 +75,7 @@ const readBoxes = (page: Page, selector: string) =>
     roots.flatMap(root =>
       [...root.querySelectorAll('button, input, [data-testid="save-state"]')]
         // Um menu aberto a partir do topo fica por cima de propósito
-        .filter(el => !el.closest('[data-popover]') && el.checkVisibility() && el.getClientRects().length > 0)
+        .filter(el => !el.closest('[data-popover]') && el.checkVisibility({ visibilityProperty: true }) && el.getClientRects().length > 0)
         .map(el => {
           const { left, top, right, bottom } = el.getBoundingClientRect();
           return { name: el.getAttribute('aria-label') || el.textContent || el.tagName, left, top, right, bottom };
@@ -88,7 +89,7 @@ for (const [width, height] of SIZES) {
       await openApp(page, width, height);
       const opened = await open(page);
       if (opened) await expect(opened).toBeVisible();
-      await page.waitForTimeout(300); // animações
+      await settled(page);
 
       const boxes = await readBoxes(page, 'header, nav[aria-label="Ações do mapa"]');
       expect(boxes.length).toBeGreaterThanOrEqual(3);
@@ -98,7 +99,7 @@ for (const [width, height] of SIZES) {
 
       // Os menus flutuantes não se tapam uns aos outros, e o vidro nunca está dentro de vidro nem num tópico
       const glasses = await page.locator('.glass').evaluateAll(all =>
-        all.filter(el => el.checkVisibility() && !el.closest('[role=dialog], .node-action-menu')).map(el => {
+        all.filter(el => el.checkVisibility({ visibilityProperty: true }) && !el.closest('[role=dialog], .node-action-menu')).map(el => {
           const { left, top, right, bottom } = el.getBoundingClientRect();
           return { name: el.textContent!.slice(0, 25), left, top, right, bottom };
         }));
@@ -122,7 +123,7 @@ for (const [width, height] of SIZES) {
       // O que se abriu também cabe na largura
       const wide = await page.locator('body').evaluate((body, w) =>
         [...body.querySelectorAll('button, input, h2, h3, p')]
-          .filter(el => !el.closest('#mindmap-main-canvas') && el.checkVisibility())
+          .filter(el => !el.closest('#mindmap-main-canvas') && el.checkVisibility({ visibilityProperty: true }))
           .filter(el => el.getBoundingClientRect().left < -0.5 || el.getBoundingClientRect().right > w + 0.5)
           .map(el => el.getAttribute('aria-label') || el.textContent), width);
       expect(wide).toEqual([]);
@@ -130,7 +131,7 @@ for (const [width, height] of SIZES) {
       // Os botões e os títulos do que se abriu cabem também na altura, ou deslizam até lá
       const cut = await page.locator('body').evaluate((body, h) =>
         [...body.querySelectorAll('button, h2, h3')]
-          .filter(el => !el.closest('#mindmap-main-canvas') && el.checkVisibility())
+          .filter(el => !el.closest('#mindmap-main-canvas') && el.checkVisibility({ visibilityProperty: true }))
           .filter(el => {
             const box = el.getBoundingClientRect();
             if (box.top >= -0.5 && box.bottom <= h + 0.5) return false;
@@ -217,7 +218,7 @@ const readFreeArea = (page: Page) =>
   page.evaluate(() => {
     const box = (selector: string) => {
       const el = document.querySelector<HTMLElement>(selector);
-      return el?.checkVisibility() ? el.getBoundingClientRect() : null;
+      return el?.checkVisibility({ visibilityProperty: true }) ? el.getBoundingClientRect() : null;
     };
     const free = { left: 0, top: box('header')!.bottom, right: innerWidth, bottom: box('[data-covers=bottom]')?.top ?? innerHeight };
     const panel = box('[data-covers=panel]');
@@ -237,6 +238,7 @@ for (const [width, height] of [[320, 568], [390, 780], [667, 375], [844, 390], [
     });
     await page.reload();
     await bar(page).getByRole('button', { name: 'Ajustar' }).click();
+    await settled(page);
 
     const free = await readFreeArea(page);
     const boxes = await page.locator('.mind-map-node').evaluateAll(all => all.map(n => n.getBoundingClientRect().toJSON()));
@@ -249,6 +251,7 @@ for (const [width, height] of [[320, 568], [390, 780], [667, 375], [844, 390], [
     for (const id of ['raiz', 'a', 'b', 'c', 'd']) {
       await page.keyboard.press('Escape');
       await page.locator(`#node-${id}`).click();
+      await settled(page);
       const menu = (await page.locator('.node-action-menu').boundingBox())!;
       expect(menu.y).toBeGreaterThanOrEqual(free.top);
       expect(menu.y + menu.height).toBeLessThanOrEqual(free.bottom);
@@ -263,7 +266,7 @@ test.describe('painel de estilo no telemóvel', () => {
       for (const id of ['a', 'd', 'raiz']) {
         await bar(page).getByRole('button', { name: 'Ajustar' }).click();
         await openPanel(page, id);
-        await page.waitForTimeout(300);
+        await settled(page);
         const box = (await panel(page).boundingBox())!;
         // Por baixo do mapa ou, deitado, ao lado
         if (isLying(width, height)) expect(box.width).toBeLessThanOrEqual(width / 2);
@@ -336,11 +339,11 @@ test.describe('em ecrãs táteis', () => {
         await openApp(page, width, height);
         const opened = await open(page);
         if (opened) await expect(opened).toBeVisible();
-        await page.waitForTimeout(300);
+        await settled(page);
         const problems = await page.locator('body').evaluate(body => {
           const found: string[] = [];
           for (const el of body.querySelectorAll<HTMLElement>('*')) {
-            if (el.closest('.mind-map-node') || el.closest('svg') || !el.checkVisibility()) continue;
+            if (el.closest('.mind-map-node') || el.closest('svg') || !el.checkVisibility({ visibilityProperty: true })) continue;
             const style = getComputedStyle(el);
             const name = `${el.tagName} ${el.getAttribute('aria-label') ?? el.title} ${el.textContent?.slice(0, 30)}`;
             if ([...el.childNodes].some(n => n.nodeType === 3 && n.textContent!.trim()) && parseFloat(style.fontSize) < 12) {

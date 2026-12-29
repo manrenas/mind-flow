@@ -1,12 +1,15 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { CircleAlert, Info, X } from 'lucide-react';
 import { iconButton } from './controls';
 import Glass from './Glass';
 import { Notice } from '../hooks/useNotices';
+import { useLeaving } from '../utils/motion';
 
 const actionStyle = 'min-h-11 px-2.5 rounded-xl text-sm font-semibold underline underline-offset-4 hover:bg-soft cursor-pointer';
 
 function NoticeCard({ notice, onDismiss }: { notice: Notice; onDismiss: (id: string) => void }) {
+  const ref = useRef<HTMLElement>(null);
+  useLeaving(ref, true);
   const [areDetailsOpen, setAreDetailsOpen] = useState(false);
   const { id, tone, text, details = [], actions = [], seconds } = notice;
 
@@ -19,9 +22,10 @@ function NoticeCard({ notice, onDismiss }: { notice: Notice; onDismiss: (id: str
   const Icon = tone === 'error' ? CircleAlert : Info;
   return (
     <Glass
+      ref={ref}
       data-testid="notice"
       role={tone === 'error' ? 'alert' : 'status'}
-      className="pointer-events-auto p-3 flex gap-2.5 animate-fade-in"
+      className="pointer-events-auto p-3 flex gap-2.5 enter-notice"
     >
       <Icon size={18} className={`mt-0.5 shrink-0 ${tone === 'error' ? 'p-0.5 box-content -m-0.5 rounded-full bg-danger text-on-danger' : ''}`} />
       <div className="flex-1 min-w-0">
