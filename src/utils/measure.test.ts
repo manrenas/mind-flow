@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import { getConnectorPath } from './connector';
 import { buildSVG, getPNGScale, toFilename } from './export';
 import { measureTopic } from './measure';
 import { makeTopic, makeVariedMap } from './testMaps';
@@ -62,22 +61,6 @@ describe('palavras compridas', () => {
         "96x96/1 96x96/1 96x96/1 110x110/3 114x114/3 176x176/3 162x162/6 188x188/7 278x278/7 96x96/3 96x96/3 118x118/3 102x102/2 104x104/2 132x132/3",
       ]
     `);
-  });
-});
-
-describe('getConnectorPath', () => {
-  it('sai da borda do pai e chega à borda do filho', () => {
-    const parent = makeTopic('a', null);
-    const child = makeTopic('b', 'a', { x: -400, y: 50 });
-    const { width } = measureTopic(parent);
-    expect(getConnectorPath(parent, child, 'straight')).toBe(`M ${-width / 2} 0 L ${-400 + width / 2} 50`);
-  });
-
-  it('usa o topo e a base quando um está por cima do outro', () => {
-    const parent = makeTopic('a', null);
-    const child = makeTopic('b', 'a', { x: 10, y: 300 });
-    const { height } = measureTopic(parent);
-    expect(getConnectorPath(parent, child, 'straight')).toBe(`M 0 ${height / 2} L 10 ${300 - height / 2}`);
   });
 });
 

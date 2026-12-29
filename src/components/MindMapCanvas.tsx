@@ -271,17 +271,9 @@ export default function MindMapCanvas({
             return (
               <path
                 key={`line-${node.id}`}
+                data-line={node.id}
                 d={getConnectorPath(parent, node, lineType)}
-                fill="none"
-                stroke={node.lineColor || DEFAULT_LINE_COLOR}
-                strokeWidth={node.lineWidth || 2}
-                strokeDasharray={
-                  node.lineStyle === 'dashed'
-                    ? '6,6'
-                    : node.lineStyle === 'dotted'
-                    ? '2,4'
-                    : 'none'
-                }
+                fill={node.lineColor || DEFAULT_LINE_COLOR}
               />
             );
           })}

@@ -56,10 +56,7 @@ function escapeXML(value: unknown): string {
 }
 
 function connectorToSVG(parent: MindMapNode, node: MindMapNode, lineType: MindMap['lineType']): string {
-  const dash = node.lineStyle === 'dashed' ? '6,6' : node.lineStyle === 'dotted' ? '2,4' : 'none';
-  return `<path d="${getConnectorPath(parent, node, lineType)}" fill="none" stroke="${escapeXML(
-    node.lineColor || DEFAULT_LINE_COLOR
-  )}" stroke-width="${escapeXML(node.lineWidth || 2)}" stroke-dasharray="${dash}"/>`;
+  return `<path d="${getConnectorPath(parent, node, lineType)}" fill="${escapeXML(node.lineColor || DEFAULT_LINE_COLOR)}"/>`;
 }
 
 function topicToSVG(node: MindMapNode): string {
