@@ -41,6 +41,7 @@
   --danger: #b3122f;
   --on-danger: #ffffff;
   --pane: #ffffff;
+  --raised: #ffffff;
   --clear: 0.396;
   --dim: 1;
   --rim: 85%;
@@ -56,6 +57,7 @@
   --color-danger: var(--danger);
   --color-on-danger: var(--on-danger);
   --color-pane: var(--pane);
+  --color-raised: var(--raised);
   /* Over the glass: a little darker, for tracks and hovers, a field, a border and what is behind a window */
   --color-soft: color-mix(in srgb, var(--ink) 9%, transparent);
   --color-field: color-mix(in srgb, var(--pane) 70%, transparent);

@@ -1,5 +1,5 @@
 import React from 'react';
-import { Download, Ellipsis, HelpCircle, Menu } from 'lucide-react';
+import { Download, Ellipsis, HelpCircle, Menu, Palette } from 'lucide-react';
 import type { SaveState } from '../hooks/useSaving';
 import { iconButton } from './controls';
 import Glass from './Glass';
@@ -68,6 +68,16 @@ export default function Header({ mapName, isPersistent, saveState, openPanel, on
       </Glass>
 
       <Glass className="shrink-0 flex items-center p-1">
+        <button
+          type="button"
+          onClick={() => onTogglePanel('look')}
+          aria-expanded={openPanel === 'look'}
+          className={iconButton}
+          title="Aparência"
+          aria-label="Aparência"
+        >
+          <Palette size={20} />
+        </button>
         <button
           type="button"
           onClick={() => onTogglePanel('more')}

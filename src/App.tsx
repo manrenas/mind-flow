@@ -1,6 +1,7 @@
 import React, { useEffect, useLayoutEffect, useReducer, useRef, useState } from 'react';
 import { Sparkles } from 'lucide-react';
 import { MindMapNode, ViewportState } from './types';
+import { useLook } from './hooks/useLook';
 import { useMaps } from './hooks/useMaps';
 import { useNotices } from './hooks/useNotices';
 import { useShortcuts } from './hooks/useShortcuts';
@@ -15,6 +16,7 @@ import Glass from './components/Glass';
 import Header, { PanelName } from './components/Header';
 import HelpModal from './components/HelpModal';
 import LoadingScreen from './components/LoadingScreen';
+import LookPanel from './components/LookPanel';
 import MapsPanel from './components/MapsPanel';
 import MindMapCanvas from './components/MindMapCanvas';
 import MorePanel from './components/MorePanel';
@@ -24,6 +26,7 @@ import Notices from './components/Notices';
 
 export default function App() {
   const { notices, notify, dismiss } = useNotices();
+  const { look, changeLook } = useLook();
   const {
     maps,
     activeMap,
@@ -363,6 +366,7 @@ export default function App() {
           onClose={closePanel}
         />
       )}
+      {visiblePanel === 'look' && <LookPanel look={look} onChange={changeLook} onClose={closePanel} />}
       {visiblePanel === 'more' && (
         <MorePanel
           {...mapControls}

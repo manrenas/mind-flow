@@ -54,6 +54,10 @@ const STATES: Record<string, (page: Page) => Promise<Locator | null>> = {
     await (isPhone(width, height) ? more(page) : page.getByRole('button', { name: 'Exportar' })).click();
     return page.getByRole('button', { name: /PNG/ });
   },
+  'com a Aparência': async page => {
+    await page.getByRole('button', { name: 'Aparência' }).click();
+    return page.getByRole('button', { name: 'Kalandula' });
+  },
   'com a lista de mapas': async page => {
     await page.getByTitle(/meus mapas/i).click();
     return page.getByRole('button', { name: /novo mapa/i });
@@ -140,7 +144,7 @@ for (const [width, height] of SIZES) {
 
       // O nome fica com espaço para se ler
       const name = (await page.locator('header input[type=text]').boundingBox())!;
-      expect(name.width).toBeGreaterThan(state === 'com o painel de estilo' || !isPhone(width, height) ? 60 : width < 360 ? 120 : 150);
+      expect(name.width).toBeGreaterThan((isLying(width, height) && hasPanel) || !isPhone(width, height) ? 60 : width < 360 ? 120 : 150);
     });
   }
 }

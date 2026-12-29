@@ -69,6 +69,7 @@ export function toVariables({ colors: [background, accent, glow1, glow2], glass,
   const clear = isSolid ? 0 : Math.max(0, (maxClear * glass) / 100);
 
   const highlight = shift(accent, dark ? '#ffffff' : '#000000', c => contrast(c, pane) >= 3);
+  const muted = shift(mix(ink, pane, 0.35), ink, c => isLegible(c, clear));
   const danger = dark ? '#ffb3bf' : '#b3122f';
   return {
     '--bg': background,
@@ -77,10 +78,12 @@ export function toVariables({ colors: [background, accent, glow1, glow2], glass,
     '--accent': highlight,
     '--on-accent': textOn(highlight),
     '--ink': ink,
-    '--muted': shift(mix(ink, pane, 0.35), ink, c => isLegible(c, clear)),
+    '--muted': muted,
     '--danger': danger,
     '--on-danger': textOn(danger),
     '--pane': pane,
+    // The chosen option of a group. In the dark themes the panel itself would not stand out
+    '--raised': dark ? shift(mix(pane, ink, 0.18), pane, c => contrast(muted, c) >= MIN_CONTRAST) : pane,
     '--clear': clear.toFixed(3),
     '--dim': String(dark ? DARK_DIM : 1),
     '--rim': dark ? '22%' : '85%',

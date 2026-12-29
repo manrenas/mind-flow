@@ -5,6 +5,17 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
     <meta name="description" content="Mind Flow — cria e organiza mapas mentais no navegador." />
     <meta name="theme-color" content="#c9e8f1" />
+    <script>
+      // The look of the app, before anything is drawn. See src/utils/look.ts
+      try {
+        var look = JSON.parse(localStorage.getItem('mind_flow:look'));
+        var root = document.documentElement;
+        for (var name in look.variables) root.style.setProperty(name, look.variables[name]);
+        root.dataset.pattern = look.pattern;
+        root.toggleAttribute('data-solid', look.isSolid === true);
+        document.querySelector('meta[name=theme-color]').content = look.colors[0];
+      } catch (e) {}
+    </script>
     <title>Mind Flow - Mapas Mentais</title>
     <!-- Google tag (gtag.js) -->
     <script async src="https://www.googletagmanager.com/gtag/js?id=G-KX2QXTF5GN"></script>

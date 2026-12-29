@@ -22,7 +22,7 @@ describe('aparência', () => {
           const v = toVariables({ ...DEFAULT_LOOK, colors, glass, isSolid });
           for (const behind of ['#000000', mix('#000000', '#ffffff', Number(v['--dim']))]) {
             const surface = mix(v['--pane'], behind, Number(v['--clear']));
-            for (const under of [surface, mix(surface, v['--ink'], 0.09), v['--pane']]) {
+            for (const under of [surface, mix(surface, v['--ink'], 0.09), v['--pane'], v['--raised']]) {
               for (const text of ['--ink', '--muted']) {
                 if (contrast(v[text], under) < 4.5) bad.push(`${name} ${glass}: ${text} ${contrast(v[text], under).toFixed(2)}`);
               }
