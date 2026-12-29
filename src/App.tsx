@@ -5,7 +5,9 @@ import { useMaps } from './hooks/useMaps';
 import { useNotices } from './hooks/useNotices';
 import { useShortcuts } from './hooks/useShortcuts';
 import { onFontsLoaded } from './utils/fonts';
+import { findRoot } from './utils/layout';
 import { fitView, openingView, revealTopic, ZOOM_STEP, zoomAt } from './utils/viewport';
+import BottomBar from './components/BottomBar';
 import CanvasControls from './components/CanvasControls';
 import EditTopicModal from './components/EditTopicModal';
 import ExportMenu from './components/ExportMenu';
@@ -204,8 +206,10 @@ export default function App() {
     return <LoadingScreen />;
   }
 
+  const selectedNode = activeMap.nodes.find(n => n.id === selectedNodeId);
+
   return (
-    <div className="flex w-screen h-screen overflow-hidden bg-slate-50 relative antialiased">
+    <div className="flex w-full h-dvh overflow-hidden bg-slate-50 relative antialiased">
       
       {/* 1. SIDEBAR: LIBRARY MANAGER (Left drawer) */}
       {isLeftSidebarOpen && (
@@ -309,6 +313,16 @@ export default function App() {
             </div>
           )}
         </main>
+
+        <BottomBar
+          canUndo={canUndo}
+          canRedo={canRedo}
+          onUndo={handleUndo}
+          onRedo={handleRedo}
+          onAdd={() => handleAddChildNode((selectedNode ?? findRoot(activeMap.nodes)).id)}
+          onOrganize={handleAutoLayout}
+          onFit={() => showWholeMap(activeMap.nodes)}
+        />
       </div>
 
       {/* 3. SIDEBAR: CUSTOMIZER PROPERTIES (Right drawer or panel) */}
