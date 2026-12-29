@@ -13,7 +13,7 @@ App web para criar e organizar mapas mentais, sem conta nem servidor. É um site
 ## Estrutura
 
 - `src/App.tsx`: liga os hooks aos componentes e guarda o estado da interface
-- `src/hooks/`: mapas (`useMaps`), gravação com espera (`useSaving`), desfazer/refazer por mapa e por interação (`useHistory`), teclado (`useShortcuts`), avisos (`useNotices`), aparência (`useLook`)
+- `src/hooks/`: mapas (`useMaps`), gravação com espera (`useSaving`), desfazer/refazer por mapa e por interação (`useHistory`), teclado (`useShortcuts`), avisos (`useNotices`), aparência (`useLook`), movimento do mapa e da câmara (`useMapMotion`)
 - `src/components/`: `Glass` (o único vidro da app), `Panel` e `Modal` (com ele), `controls` (botões e campos comuns), topo, barra inferior, painéis dos mapas, do estilo e "mais", canvas e controlos, janelas
 - `src/utils/`: validação (`parseMap`), armazenamento (`mapStore`) e migração (`migration`) dos mapas, textos dos avisos (`messages`), medição dos tópicos (`measure`), layout, ligações, vista e posição do menu do tópico (`viewport`), fontes, exportação e mapa de exemplo
 - `src/types.ts`: formato dos dados
@@ -30,6 +30,7 @@ App web para criar e organizar mapas mentais, sem conta nem servidor. É um site
 - O que vem de fora (armazenamento, ficheiros, outro separador) passa por `parseMap`. O original de um mapa estragado é sempre guardado antes de o reparar.
 - A app tem de funcionar em http://IP:3000, sem Web Locks nem `crypto.subtle`, e com o localStorage bloqueado.
 - As cores da interface vêm só das variáveis CSS que `src/utils/theme.ts` calcula (o teste recusa cores fixas), e o vidro só de `Glass`. A aparência vive em `mind_flow:look`, à parte dos mapas.
+- Movimento: durações e curvas só nos tokens de `index.css`, lidos por `src/utils/motion.ts`. Nunca passa pelo estado: o React tem sempre as posições finais, e `useMapMotion` só mostra o caminho até lá, sem um render por fotograma. Tudo para com "Menos movimento" e com `prefers-reduced-motion`.
 - Interface em português europeu. O termo é "tópico", nunca "balão" ou "nó".
 - Sem dependências novas sem perguntar.
 - Nenhuma chave de API no código do cliente.

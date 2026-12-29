@@ -1,6 +1,6 @@
 import React from 'react';
 import { DEFAULT_LOOK, Look, THEMES, withBackground } from '../utils/theme';
-import { pop } from '../utils/motion';
+import { isCalmBySystem, pop } from '../utils/motion';
 import { ColorField, plainButton, Segmented, Slider, Switch } from './controls';
 import Panel from './Panel';
 
@@ -20,6 +20,7 @@ const PATTERNS = [
 export default function LookPanel({ look, onChange, onClose }: LookPanelProps) {
   const [background, accent, glow1, glow2] = look.colors;
   const isSolidBySystem = matchMedia('(prefers-reduced-transparency: reduce)').matches;
+  const isCalmAlready = isCalmBySystem();
   const isSolid = look.isSolid || isSolidBySystem;
 
   return (
@@ -64,6 +65,13 @@ export default function LookPanel({ look, onChange, onClose }: LookPanelProps) {
         <Segmented label="Padrão do fundo" options={PATTERNS} value={look.pattern} onChange={pattern => onChange({ pattern })} />
         <Switch label="Sem transparência" isOn={isSolid} isDisabled={isSolidBySystem} onChange={isOn => onChange({ isSolid: isOn })} />
         {isSolidBySystem && <p className="text-xs text-muted">O teu sistema pede menos transparência.</p>}
+        <Switch
+          label="Menos movimento"
+          isOn={look.isCalm || isCalmAlready}
+          isDisabled={isCalmAlready}
+          onChange={isOn => onChange({ isCalm: isOn })}
+        />
+        {isCalmAlready && <p className="text-xs text-muted">O teu sistema pede menos movimento.</p>}
         <p className="text-xs text-muted">Muda só a app. As cores dos teus mapas ficam como estão.</p>
         <button type="button" onClick={() => onChange(DEFAULT_LOOK)} className={`w-full ${plainButton}`}>
           Repor aparência

@@ -16,8 +16,17 @@ export function readDuration(name: Duration): number {
 /** The same shape as `--settle`, for what is moved frame by frame */
 export const settle = (progress: number) => 1 - (1 - Math.min(1, Math.max(0, progress))) ** 4;
 
-/** Whether nothing should move */
-export const isCalm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+export const isCalmBySystem = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/** Whether nothing should move: the user chose it in "Aparência", or asks it of the system */
+export const isCalm = () => document.documentElement.hasAttribute('data-calm') || isCalmBySystem();
+
+/** What was started with `play` ends now. The CSS and useMapMotion stop by themselves. */
+export function finishAll() {
+  document.getAnimations().forEach(animation => {
+    if (animation.effect?.getComputedTiming().endTime !== Infinity) animation.finish();
+  });
+}
 
 /** Animates an element from the first keyframe, without changing its styles. */
 export function play(

@@ -81,22 +81,6 @@ test('mudar de separador leva o painel à nova altura, e o mapa conta logo com e
   expect((await panel.boundingBox())!.height).toBeCloseTo(final, 0);
 });
 
-test('quem pede menos movimento ao sistema não vê nenhuma animação', async ({ page }) => {
-  await page.emulateMedia({ reducedMotion: 'reduce' });
-  const expectStill = async () => {
-    expect(await page.evaluate(() => document.getAnimations().length)).toBe(0);
-    await expect(page.locator('[data-leaving], [data-moving]')).toHaveCount(0);
-  };
-  await page.locator('#node-a').click();
-  await expectStill();
-  await page.getByRole('button', { name: 'Estilo do tópico' }).click();
-  await expectStill();
-  await page.getByRole('tab', { name: 'Texto' }).click();
-  await expectStill();
-  await page.keyboard.press('Escape');
-  await expectStill();
-});
-
 const canvasOf = (page: Page) => page.locator('#mindmap-main-canvas');
 const organize = (page: Page) => page.getByRole('button', { name: 'Organizar' }).click();
 /** Onde cada tópico está no estado (o que o React desenhou) e onde se vê agora */
@@ -361,6 +345,90 @@ test('as cores passam de um tema para o outro aos poucos', async ({ page }) => {
   await expect.poll(read, { timeout: 6000 }).toBe('rgb(24, 19, 31)');
   // Ao abrir outra vez, já começa no tema escolhido
   await page.reload({ waitUntil: 'commit' });
-  await page.waitForSelector('body');
+  await page.waitForSelector('body', { state: 'attached' });
   expect(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--bg'))).toMatch(/#18131f|rgb\(24, 19, 31\)/);
+});
+
+for (const how of ['no sistema', 'em "Menos movimento"']) {
+  test(`com menos movimento pedido ${how}, nada se anima`, async ({ page }) => {
+    if (how === 'no sistema') await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.getByRole('button', { name: 'Aparência' }).click();
+    const option = page.getByRole('switch', { name: 'Menos movimento' });
+    if (how === 'no sistema') await expect(option).toBeDisabled();
+    else await page.getByText('Menos movimento').click();
+    await expect(option).toBeChecked();
+    // Regista tudo o que comece, por pouco que dure
+    const watch = () =>
+      page.evaluate(() => {
+        const seen: string[] = ((window as any).seen = []);
+        const animate = Element.prototype.animate;
+        Element.prototype.animate = function (...args) {
+          seen.push(`animate ${this.className}`);
+          return animate.apply(this, args);
+        };
+        for (const type of ['animationstart', 'transitionrun']) document.addEventListener(type, e => seen.push(`${type} ${(e.target as Element).className}`), true);
+        new MutationObserver(all => all.forEach(m => {
+          if (document.querySelector('[data-moving], [data-leaving]')) seen.push(`a mexer: ${m.attributeName}`);
+        })).observe(document.body, { subtree: true, childList: true, attributes: true });
+      });
+    const expectStill = async (what: string) => {
+      const active = await page.evaluate(() => document.getAnimations().length);
+      expect([what, active, await page.evaluate(() => (window as any).seen)]).toEqual([what, 0, []]);
+    };
+    await page.waitForTimeout(100); // os avisos do que acabou com o clique
+    await watch();
+    const steps: Record<string, () => Promise<unknown>> = {
+      tema: () => page.getByRole('button', { name: 'Noite' }).click(),
+      'fechar painel': () => page.keyboard.press('Escape'),
+      menu: () => page.locator('#node-a').click(),
+      estilo: () => page.getByRole('button', { name: 'Estilo do tópico' }).click(),
+      'cor do ramo': () => page.getByRole('button', { name: 'Cor #1d4ed8' }).click(),
+      separador: () => page.getByRole('tab', { name: 'Forma' }).click(),
+      forma: () => page.getByRole('button', { name: 'Nuvem' }).click(),
+      organizar: async () => {
+        await page.keyboard.press('Escape');
+        await organize(page);
+      },
+      ajustar: () => fit(page),
+      desfazer: () => page.getByRole('button', { name: 'Desfazer' }).click(),
+      refazer: () => page.getByRole('button', { name: 'Refazer' }).click(),
+      adicionar: async () => {
+        await page.locator('#node-b').click();
+        await page.keyboard.press('Tab');
+      },
+      'cancelar o novo': () => page.keyboard.press('Escape'),
+      eliminar: async () => {
+        await page.locator('#node-a').click();
+        await page.keyboard.press('Delete');
+      },
+      'outro mapa': async () => {
+        await openList(page);
+        await page.getByText('Mapa dois', { exact: true }).click();
+      },
+    };
+    for (const [what, act] of Object.entries(steps)) {
+      await act();
+      await expectStill(what);
+    }
+
+    // Fica guardado, e a app já abre assim
+    await page.reload();
+    await watch();
+    await expect(topics(page)).toHaveCount(2);
+    if (how !== 'no sistema') await expect(page.locator('html')).toHaveAttribute('data-calm');
+    await page.waitForTimeout(100);
+    await expectStill('abrir');
+  });
+}
+
+test('ligar "Menos movimento" acaba logo com o que está a mexer', async ({ page }) => {
+  await page.getByRole('button', { name: 'Aparência' }).click();
+  await settled(page);
+  await slowDown(page);
+  await organize(page);
+  await isMoving(page);
+  await page.getByText('Menos movimento').click();
+  await expect(page.locator('[data-moving]')).toHaveCount(0, { timeout: 500 });
+  expect(await page.evaluate(() => document.getAnimations().length)).toBe(0);
+  (await readPlaces(page)).forEach(p => expect([p.seenX, p.seenY]).toEqual([p.x, p.y]));
 });

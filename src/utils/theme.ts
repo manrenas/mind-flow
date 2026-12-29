@@ -25,9 +25,11 @@ export interface Look {
   glass: number;
   pattern: (typeof PATTERNS)[number];
   isSolid: boolean;
+  /** Nothing moves */
+  isCalm: boolean;
 }
 
-export const DEFAULT_LOOK: Look = { theme: 'Ilha', colors: THEMES.Ilha, glass: 90, pattern: 'dots', isSolid: false };
+export const DEFAULT_LOOK: Look = { theme: 'Ilha', colors: THEMES.Ilha, glass: 90, pattern: 'dots', isSolid: false, isCalm: false };
 
 /** Below this, white text reads better than black: the theme is a dark one */
 const isDark = (background: string) => luminance(background) < 0.18;
@@ -101,5 +103,6 @@ export function parseLook(data: any): Look {
     glass: Number.isFinite(data?.glass) ? Math.min(100, Math.max(0, data.glass)) : DEFAULT_LOOK.glass,
     pattern: PATTERNS.includes(data?.pattern) ? data.pattern : DEFAULT_LOOK.pattern,
     isSolid: data?.isSolid === true,
+    isCalm: data?.isCalm === true,
   };
 }

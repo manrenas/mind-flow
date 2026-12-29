@@ -449,6 +449,14 @@ input[type="checkbox"]:disabled {
   cursor: default;
 }
 
+/* "Menos movimento", in "Aparência", or the same asked of the system */
+[data-calm],
+[data-calm] *,
+[data-calm] *::before,
+[data-calm] *::after {
+  animation: none !important;
+  transition: none !important;
+}
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

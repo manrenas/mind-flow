@@ -57,7 +57,7 @@ describe('aparência', () => {
     for (const data of [null, 1, 'x', {}, { colors: ['red'], glass: 'x', pattern: 3 }, { theme: 'toString' }]) {
       expect(parseLook(data)).toEqual(DEFAULT_LOOK);
     }
-    const look: Look = { theme: null, colors: ['#111111', '#222222', '#333333', '#444444'], glass: 20, pattern: 'plain', isSolid: true };
+    const look: Look = { theme: null, colors: ['#111111', '#222222', '#333333', '#444444'], glass: 20, pattern: 'plain', isSolid: true, isCalm: true };
     expect(parseLook(JSON.parse(JSON.stringify(look)))).toEqual(look);
     expect(parseLook({ ...look, glass: 900 }).glass).toBe(100);
   });

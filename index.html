@@ -13,6 +13,7 @@
         for (var name in look.variables) root.style.setProperty(name, look.variables[name]);
         root.dataset.pattern = look.pattern;
         root.toggleAttribute('data-solid', look.isSolid === true);
+        root.toggleAttribute('data-calm', look.isCalm === true);
         document.querySelector('meta[name=theme-color]').content = look.colors[0];
       } catch (e) {}
     </script>

@@ -1,3 +1,4 @@
+import { finishAll } from './motion';
 import { DEFAULT_LOOK, Look, parseLook, toVariables } from './theme';
 
 /**
@@ -27,5 +28,7 @@ export function applyLook(look: Look) {
   Object.entries(toVariables(look)).forEach(([name, value]) => root.style.setProperty(name, value));
   root.dataset.pattern = look.pattern;
   root.toggleAttribute('data-solid', look.isSolid);
+  root.toggleAttribute('data-calm', look.isCalm);
+  if (look.isCalm) finishAll();
   document.querySelector('meta[name=theme-color]')?.setAttribute('content', look.colors[0]);
 }
