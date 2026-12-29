@@ -40,7 +40,7 @@ export default function BottomBar({ canUndo, canRedo, onUndo, onRedo, onAdd, onO
             isMain ? 'bg-accent text-on-accent shadow-md' : 'enabled:hover:bg-soft'
           }`}
         >
-          <Icon size={20} className={`transition-[rotate,translate] duration-(--respond) ease-spring ${nudge ?? ''}`} />
+          <Icon size={20} className={`transition-[rotate,translate] duration-(--medio) ease-spring ${nudge ?? ''}`} />
           {label}
         </button>
       ))}

@@ -2,8 +2,8 @@ import { useLayoutEffect } from 'react';
 import type { RefObject } from 'react';
 
 /** The curves and durations live in index.css. These are their names. */
-type Curve = 'spring' | 'settle';
-type Duration = 'press' | 'fast' | 'respond' | 'enter' | 'glide' | 'grow' | 'wave-level' | 'wave-sibling';
+type Curve = 'mola' | 'sai';
+type Duration = 'rapido' | 'medio' | 'mapa' | 'abertura' | 'onda';
 
 const readToken = (name: string) => getComputedStyle(document.documentElement).getPropertyValue(`--${name}`).trim();
 
@@ -13,7 +13,7 @@ export function readDuration(name: Duration): number {
   return parseFloat(value) * (value.endsWith('ms') ? 1 : 1000);
 }
 
-/** The same shape as `--settle`, for what is moved frame by frame */
+/** The same shape as `--sai`, for what is moved frame by frame */
 export const settle = (progress: number) => 1 - (1 - Math.min(1, Math.max(0, progress))) ** 4;
 
 export const isCalmBySystem = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -45,7 +45,7 @@ export function play(
 }
 
 /** What was just chosen answers to the touch. */
-export const pop = (el: Element | null | undefined) => play(el, [{ scale: 0.7 }, { scale: 1 }], 'respond', 'spring');
+export const pop = (el: Element | null | undefined) => play(el, [{ scale: 0.7 }, { scale: 1 }], 'medio', 'mola');
 
 /**
  * Leaves a copy of an element that is going away, only to be seen leaving: nobody can touch it, nor
@@ -67,7 +67,7 @@ export function makeGhost(el: HTMLElement): HTMLElement | null {
 
 /** Animates a ghost, or a part of it, and then takes the ghost away. */
 export function fadeAway(ghost: Element, part: Element, keyframe: Keyframe) {
-  const animation = play(part, [{}, { opacity: 0, ...keyframe }], 'fast', 'ease-in', { fill: 'forwards' });
+  const animation = play(part, [{}, { opacity: 0, ...keyframe }], 'rapido', 'ease-in', { fill: 'forwards' });
   if (animation) animation.onfinish = animation.oncancel = () => ghost.remove();
   else ghost.remove();
 }

@@ -23,8 +23,13 @@ export function saveLook(look: Look) {
   }
 }
 
+let lastTheme: string | null | undefined;
+
 export function applyLook(look: Look) {
   const root = document.documentElement;
+  // A theme that was just chosen comes in little by little. Anything else is seen at once
+  root.toggleAttribute('data-fading', lastTheme !== undefined && look.theme !== null && look.theme !== lastTheme);
+  lastTheme = look.theme;
   Object.entries(toVariables(look)).forEach(([name, value]) => root.style.setProperty(name, value));
   root.dataset.pattern = look.pattern;
   root.toggleAttribute('data-solid', look.isSolid);

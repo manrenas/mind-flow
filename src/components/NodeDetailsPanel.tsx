@@ -141,14 +141,14 @@ export default function NodeDetailsPanel({
     lastRef.current = { tab, height };
     if (last.tab === tab) return;
 
-    const resize = last.height !== height && play(panel, [{ height: `${last.height}px` }, { height: `${height}px` }], 'enter', 'settle');
+    const resize = last.height !== height && play(panel, [{ height: `${last.height}px` }, { height: `${height}px` }], 'medio', 'sai');
     if (resize) {
       panel.dataset.height = String(height); // for who needs to know how much it will cover
       resize.onfinish = resize.oncancel = () => delete panel.dataset.height;
     }
     const side = tabs.indexOf(tab) > tabs.indexOf(last.tab) ? 14 : -14;
     [...document.getElementById('separador')!.children].forEach((part, i) =>
-      play(part, [{ opacity: 0, translate: `${side}px 0` }, { opacity: 1, translate: '0 0' }], 'enter', 'settle', {
+      play(part, [{ opacity: 0, translate: `${side}px 0` }, { opacity: 1, translate: '0 0' }], 'medio', 'sai', {
         delay: i * 30,
         fill: 'backwards',
       })

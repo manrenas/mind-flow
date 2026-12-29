@@ -1,4 +1,4 @@
-import React, { useEffect, useImperativeHandle, useRef } from 'react';
+import React, { useEffect, useImperativeHandle, useLayoutEffect, useRef } from 'react';
 import { X } from 'lucide-react';
 import { useLeaving } from '../utils/motion';
 import { iconButton } from './controls';
@@ -23,6 +23,14 @@ export default function Panel({ title, side = 'right', isHalf, onClose, children
   // Whoever uses the keyboard goes back to where they were
   const openerRef = useRef(document.activeElement as HTMLElement | null);
   const bodyRef = useRef<HTMLDivElement>(null);
+  // In a computer it grows from the button that opened it
+  useLayoutEffect(() => {
+    const [panel, opener] = [panelRef.current!, openerRef.current];
+    if (!opener || opener === document.body || !opener.isConnected) return;
+    const { left, top, width, height } = opener.getBoundingClientRect();
+    panel.style.setProperty('--origin-x', `${left + width / 2 - panel.offsetLeft}px`);
+    panel.style.setProperty('--origin-y', `${top + height / 2 - panel.offsetTop}px`);
+  }, []);
   useEffect(() => {
     const body = bodyRef.current;
     return () => {
@@ -43,7 +51,7 @@ export default function Panel({ title, side = 'right', isHalf, onClose, children
       className={`absolute z-40 flex flex-col enter-panel
         phone:inset-x-3 phone:bottom-[max(.75rem,env(safe-area-inset-bottom))] ${isHalf ? 'phone:max-h-1/2' : 'phone:max-h-[min(72%,35rem)]'}
         lying:left-auto lying:right-[max(.75rem,env(safe-area-inset-right))] lying:top-3 lying:bottom-3 lying:w-82 lying:max-h-none
-        desk:top-21 desk:w-84 desk:max-h-[calc(100%-6.5rem)] ${side === 'left' ? 'desk:left-3 [--from-x:10%]' : 'desk:right-3'}`}
+        desk:top-21 desk:w-84 desk:max-h-[calc(100%-6.5rem)] ${side === 'left' ? 'desk:left-3 [--origin-x:10%]' : 'desk:right-3'}`}
     >
       <div className="shrink-0 flex items-center justify-between pl-5 pr-2 pt-2">
         <h2 className="font-title font-bold text-lg truncate">{title}</h2>

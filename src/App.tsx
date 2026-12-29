@@ -89,14 +89,14 @@ export default function App() {
   const handleUndo = () => {
     if (newNodeId) finishText();
     if (!undo()) return;
-    motion.moveNext('enter');
+    motion.moveNext('medio');
     clearSelection();
   };
 
   const handleRedo = () => {
     if (newNodeId) finishText();
     if (!redo()) return;
-    motion.moveNext('enter');
+    motion.moveNext('medio');
     clearSelection();
   };
 
@@ -154,7 +154,7 @@ export default function App() {
     if (!isStyling) return;
     const reveal = () => {
       const topic = selectedNodeRef.current;
-      if (topic) glideViewport(v => revealTopic(v, topic, getScreen()), 'enter');
+      if (topic) glideViewport(v => revealTopic(v, topic, getScreen()), 'medio');
     };
     reveal();
     const observer = new ResizeObserver(reveal);
@@ -357,7 +357,7 @@ export default function App() {
       {/* In a computer it moves to what the panel leaves free; in a phone the panel takes its place */}
       <div
         data-covers="bottom"
-        className={`absolute z-20 bottom-[max(.75rem,env(safe-area-inset-bottom))] left-[max(.75rem,env(safe-area-inset-left))] right-[max(.75rem,env(safe-area-inset-right))] @container pointer-events-none transition-[translate,opacity,visibility,left,right] duration-(--enter) ease-(--settle) ${isInPhoneWithPanel} ${
+        className={`absolute z-20 bottom-[max(.75rem,env(safe-area-inset-bottom))] left-[max(.75rem,env(safe-area-inset-left))] right-[max(.75rem,env(safe-area-inset-right))] @container pointer-events-none transition-[translate,opacity,visibility,left,right] duration-(--medio) ease-(--sai) ${isInPhoneWithPanel} ${
           visiblePanel === 'maps' ? 'desk:left-[22.5rem]' : visiblePanel ? 'desk:right-[22.5rem]' : ''
         }`}
       >
@@ -405,7 +405,10 @@ export default function App() {
             motion.startWave(selectedNode.id);
             paintNode(selectedNode.id, color, hasBranch && withBranch);
           }}
-          onUpdateNode={updatedProps => updateNodeProperties(selectedNode.id, updatedProps)}
+          onUpdateNode={updatedProps => {
+            motion.moveNext('mapa', selectedNode.id);
+            updateNodeProperties(selectedNode.id, updatedProps);
+          }}
           isTextAskedRef={isTextAskedRef}
           onInteractionEnd={endStep}
           onFinishText={finishText}

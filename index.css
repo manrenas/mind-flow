@@ -49,7 +49,8 @@
   --r: 22px;
 }
 
-/* Known as colours, they can go little by little from one theme to another */
+/* Known as colours, they can go little by little from one theme to another. Only when a theme
+   is chosen: a colour or the glass that is being dragged changes at once. See look.ts */
 @property --bg {
   syntax: "<color>";
   inherits: true;
@@ -105,18 +106,18 @@
   inherits: true;
   initial-value: #ffffff;
 }
-:root {
-  transition: --bg var(--theme),
-    --glow1 var(--theme),
-    --glow2 var(--theme),
-    --accent var(--theme),
-    --on-accent var(--theme),
-    --ink var(--theme),
-    --muted var(--theme),
-    --danger var(--theme),
-    --on-danger var(--theme),
-    --pane var(--theme),
-    --raised var(--theme);
+:root[data-fading] {
+  transition: --bg var(--tema),
+    --glow1 var(--tema),
+    --glow2 var(--tema),
+    --accent var(--tema),
+    --on-accent var(--tema),
+    --ink var(--tema),
+    --muted var(--tema),
+    --danger var(--tema),
+    --on-danger var(--tema),
+    --pane var(--tema),
+    --raised var(--tema);
 }
 
 @theme inline {
@@ -132,27 +133,25 @@
   --color-soft: color-mix(in srgb, var(--ink) 9%, transparent);
   --color-field: color-mix(in srgb, var(--pane) 70%, transparent);
   --color-line: color-mix(in srgb, var(--ink) 18%, transparent);
-  --ease-spring: var(--spring);
+  --ease-spring: var(--mola);
   --color-scrim: rgb(0 0 0 / 0.45);
 }
 
 /*
- * Movement: all the durations and the only two curves. `spring` is for what answers to a touch, and
- * `settle` for what comes in and stops. What leaves is quick, with `ease-in`. JavaScript reads them
+ * Movement: all the durations and the only two curves. `mola` is for what answers to a touch, and
+ * `sai` for what comes in and stops. What leaves is quick, with `ease-in`. JavaScript reads them
  * from here: see motion.ts. Only `transform`, opacity and colours move, never the blur of the glass.
  */
 :root {
-  --spring: cubic-bezier(0.3, 1.7, 0.5, 1);
-  --settle: cubic-bezier(0.2, 0.8, 0.2, 1);
-  --press: 0.08s; /* under the finger */
-  --fast: 0.18s; /* a change of colour, and what leaves */
-  --respond: 0.32s; /* after a touch */
-  --enter: 0.34s; /* a panel, a window, undo */
-  --glide: 0.42s; /* the map and the camera */
-  --theme: 0.45s;
-  --grow: 0.7s; /* a map that opens */
-  --wave-level: 0.07s; /* the colour of a branch: from a topic to its children, and between them */
-  --wave-sibling: 0.035s;
+  --mola: cubic-bezier(0.3, 1.7, 0.5, 1);
+  --sai: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --toque: 0.08s; /* under the finger */
+  --rapido: 0.17s; /* what leaves */
+  --medio: 0.32s; /* what comes in, colours, tabs */
+  --mapa: 0.42s; /* the topics and the camera */
+  --abertura: 0.7s; /* a map that opens */
+  --tema: 0.45s; /* from one theme to another */
+  --onda: 0.07s; /* the colour of a branch, from each topic to its children */
 }
 
 html,
@@ -224,13 +223,13 @@ body {
   }
 }
 .enter-fade {
-  animation: enter var(--fast);
+  animation: enter var(--rapido);
 }
 .enter-panel {
   --from-scale: 0.94;
   --from-y: -10px;
-  transform-origin: var(--from-x, 85%) 0;
-  animation: enter var(--enter) var(--settle);
+  transform-origin: var(--origin-x, 85%) var(--origin-y, 0);
+  animation: enter var(--medio) var(--sai);
 }
 @variant phone {
   .enter-panel {
@@ -241,28 +240,28 @@ body {
 .enter-window {
   --from-scale: 0.94;
   --from-y: 14px;
-  animation: enter var(--enter) var(--settle);
+  animation: enter var(--medio) var(--sai);
 }
 .enter-menu {
   --from-scale: 0.86;
   --from-y: -8px;
-  animation: enter var(--respond) var(--spring);
+  animation: enter var(--medio) var(--mola);
 }
 .enter-notice {
   --from-y: -14px;
-  animation: enter var(--respond) var(--spring);
+  animation: enter var(--medio) var(--mola);
 }
 
 @layer base {
   button {
     transition:
-      scale var(--respond) var(--spring),
-      background-color var(--fast),
-      opacity var(--fast);
+      scale var(--medio) var(--mola),
+      background-color var(--rapido),
+      opacity var(--rapido);
   }
   button:active:not(:disabled) {
     scale: 0.92;
-    transition-duration: var(--press);
+    transition-duration: var(--toque);
   }
 }
 
@@ -270,15 +269,15 @@ body {
    the delays that useMapMotion gives. Its position is moved by useMapMotion */
 .topic {
   transition:
-    background-color var(--respond) var(--wave, 0s),
-    border-color var(--respond) var(--wave, 0s),
-    color var(--respond) var(--wave, 0s),
-    border-radius var(--respond) var(--settle),
-    outline-color var(--fast),
-    outline-offset var(--respond) var(--spring);
+    background-color var(--medio) var(--wave, 0s),
+    border-color var(--medio) var(--wave, 0s),
+    color var(--medio) var(--wave, 0s),
+    border-radius var(--medio) var(--sai),
+    outline-color var(--rapido),
+    outline-offset var(--medio) var(--mola);
 }
 [data-line] {
-  transition: fill var(--respond) var(--wave, 0s);
+  transition: fill var(--medio) var(--wave, 0s);
 }
 
 /* A copy that is only seen leaving */
@@ -426,7 +425,7 @@ input[type="checkbox"]::before {
   inset: 7px 0;
   border-radius: 20px;
   background: color-mix(in srgb, var(--ink) 50%, transparent);
-  transition: background var(--fast);
+  transition: background var(--rapido);
 }
 input[type="checkbox"]::after {
   left: 3px;
@@ -436,7 +435,7 @@ input[type="checkbox"]::after {
   border-radius: 50%;
   background: var(--pane);
   box-shadow: 0 1px 4px rgb(0 0 0 / 0.3);
-  transition: translate var(--respond) var(--spring);
+  transition: translate var(--medio) var(--mola);
 }
 input[type="checkbox"]:checked::before {
   background: var(--accent);

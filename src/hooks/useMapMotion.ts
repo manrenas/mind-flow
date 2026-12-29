@@ -9,7 +9,7 @@ interface Point {
   y: number;
 }
 
-type Pace = 'glide' | 'enter' | 'grow';
+type Pace = 'mapa' | 'medio' | 'abertura';
 
 interface MapMotionOptions {
   /** Undefined while there is no map on screen */
@@ -30,15 +30,15 @@ const byId = (nodes: MindMapNode[]) => new Map(nodes.map(n => [n.id, n]));
 /**
  * The movement of the map and of the camera, which is only visual. React always has, and draws, the
  * final positions and the final view: here the topics are only shifted from them, on the page itself,
- * by a distance that goes to zero, and the camera is shown on its way. So nothing that is saved, undone or exported can ever see a position in between, and there is no
- * render while it moves.
+ * by a distance that goes to zero, and the camera is shown on its way. So nothing that is saved, undone or exported can ever see a
+ * position in between, and there is no render while it moves.
  */
 export function useMapMotion({ map }: MapMotionOptions) {
   /** The element with the topics and the lines */
   const layerRef = useRef<HTMLDivElement>(null);
   /** For what follows a topic: it is called in every frame */
   const followRef = useRef<(() => void) | null>(null);
-  const paceRef = useRef<Pace | null>(null);
+  const nextRef = useRef<{ pace: Pace; exceptId?: string } | null>(null);
   const [viewport, setViewportState] = useState<ViewportState>({ x: 0, y: 0, zoom: 1 });
 
   const state = useRef({
@@ -129,7 +129,7 @@ export function useMapMotion({ map }: MapMotionOptions) {
   };
 
   /** The same, but the camera slides there. */
-  const glideViewport = (update: (last: ViewportState) => ViewportState, pace: Pace = 'glide') => {
+  const glideViewport = (update: (last: ViewportState) => ViewportState, pace: Pace = 'mapa') => {
     const last = state.viewport;
     const next = update(last);
     if (next.x === last.x && next.y === last.y && next.zoom === last.zoom) return;
@@ -165,33 +165,36 @@ export function useMapMotion({ map }: MapMotionOptions) {
     keepMoving();
   };
 
-  /** The next change to the map is seen as a movement from where the topics are now. */
-  const moveNext = (pace: Pace = 'glide') => {
-    paceRef.current = pace;
+  /**
+   * The next change to the map is seen as a movement from where the topics are now. One of them can
+   * go at once to its place: the one that is being changed, while its neighbours make room.
+   */
+  const moveNext = (pace: Pace = 'mapa', exceptId?: string) => {
+    nextRef.current = { pace, exceptId };
   };
 
   /** The next colour of a topic goes on to the ones that hang from it, level by level. */
   const startWave = (nodeId: string) => {
-    const [level, sibling] = [readDuration('wave-level'), readDuration('wave-sibling')];
+    const level = readDuration('onda');
     const seen = new Set<string>(); // also stops at damaged maps with cycles
-    const pass = (id: string, depth: number, index: number) => {
+    const pass = (id: string, depth: number) => {
       if (seen.has(id)) return;
       seen.add(id);
       const painted = [state.topics.get(id)?.firstElementChild, state.lines.get(id)] as (HTMLElement | undefined)[];
       painted.forEach(el => {
-        el?.style.setProperty('--wave', `${depth * level + index * sibling}ms`);
+        el?.style.setProperty('--wave', `${depth * level}ms`);
         // Once the change has started, the delay is no longer read
         requestAnimationFrame(() => requestAnimationFrame(() => el?.style.removeProperty('--wave')));
       });
-      [...state.nodes.values()].filter(n => n.parentId === id).forEach((n, i) => pass(n.id, depth + 1, i));
+      [...state.nodes.values()].filter(n => n.parentId === id).forEach(n => pass(n.id, depth + 1));
     };
-    pass(nodeId, 0, 0);
+    pass(nodeId, 0);
   };
 
   // After React has drawn the final positions, and before anyone sees them
   useLayoutEffect(() => {
-    const pace = paceRef.current;
-    paceRef.current = null;
+    const next = nextRef.current;
+    nextRef.current = null;
     const last = { ...state };
     if (map === last.map && layerRef.current?.contains(state.topics.values().next().value ?? null)) return;
 
@@ -220,11 +223,10 @@ export function useMapMotion({ map }: MapMotionOptions) {
     if (map.id !== last.map?.id) {
       const root = findRoot(map.nodes);
       map.nodes.forEach(node => comesFrom(node, root));
-      return start(from, 'grow');
+      return start(from, 'abertura');
     }
     if (map.nodes === last.map.nodes) return state.from.size > 0 ? draw() : undefined;
 
-    let hasMoved = false;
     const born: MindMapNode[] = [];
     for (const node of map.nodes) {
       const old = last.nodes.get(node.id);
@@ -232,18 +234,15 @@ export function useMapMotion({ map }: MapMotionOptions) {
         born.push(node);
         continue;
       }
-      if (old.x !== node.x || old.y !== node.y) hasMoved = true;
-      comesFrom(node, seen(old));
+      if (node.id !== next?.exceptId) comesFrom(node, seen(old));
     }
-    // A drag, or a neighbour that makes room for a longer text: it is seen at once
-    if (hasMoved && !pace) from.clear();
 
     for (const node of born) {
       let parent = node;
       for (let i = 0; i < 100 && !last.nodes.has(parent.id) && parent.parentId; i++) parent = state.nodes.get(parent.parentId) ?? parent;
       const old = last.nodes.get(parent.id);
       if (old) comesFrom(node, seen(old));
-      play(state.topics.get(node.id)?.firstElementChild, [{ opacity: 0, scale: 0.55 }, { scale: 1 }], 'respond', 'spring');
+      play(state.topics.get(node.id)?.firstElementChild, [{ opacity: 0, scale: 0.55 }, { scale: 1 }], 'medio', 'mola');
     }
 
     for (const [id, node] of last.nodes) {
@@ -265,9 +264,19 @@ export function useMapMotion({ map }: MapMotionOptions) {
       fadeAway(line, line, {});
     }
 
-    if (pace || born.length > 0) start(from, pace ?? 'glide');
-    else if (from.size === 0) land();
-    else draw(); // only a colour or a text changed: the movement goes on
+    if (next || born.length > 0) return start(from, next?.pace ?? 'mapa');
+
+    // A drag, for example: what it moves is seen there at once, and the rest goes on moving
+    for (const id of state.from.keys()) {
+      const [old, node] = [last.nodes.get(id), state.nodes.get(id)];
+      if (old && node && old.x === node.x && old.y === node.y) continue;
+      const el = state.topics.get(id);
+      if (el) el.style.translate = '';
+      state.from.delete(id);
+      state.offsets.delete(id);
+    }
+    draw();
+    keepMoving();
   });
 
   useLayoutEffect(drawCamera, [viewport]);

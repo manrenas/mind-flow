@@ -21,7 +21,7 @@ const readActive = (page: Page) =>
   );
 
 /** Tudo dez vezes mais devagar, para dar tempo de ver a meio */
-const slowDown = (page: Page, tokens = '--fast: 1.8s; --respond: 3.2s; --enter: 3.4s; --glide: 4.2s;') =>
+const slowDown = (page: Page, tokens = '--rapido: 1.7s; --medio: 3.2s; --mapa: 4.2s;') =>
   page.addStyleTag({ content: `:root:root { ${tokens} }` });
 
 test.beforeEach(async ({ page, context }) => {
@@ -100,7 +100,7 @@ const readSaved = async (page: Page) => {
 };
 
 test('a meio de "Organizar", o estado, a gravação e a exportação já têm as posições finais', async ({ page }) => {
-  await slowDown(page, '--glide: 4.2s;');
+  await slowDown(page, '--mapa: 4.2s;');
   await organize(page);
   await isMoving(page);
   const downloading = page.waitForEvent('download');
@@ -189,7 +189,7 @@ test('um tópico novo nasce do pai, e o que se elimina encolhe', async ({ page }
 });
 
 test('ao abrir um mapa, os ramos crescem da raiz', async ({ page }) => {
-  await page.addInitScript(() => addEventListener('DOMContentLoaded', () => document.documentElement.style.setProperty('--grow', '7s')));
+  await page.addInitScript(() => addEventListener('DOMContentLoaded', () => document.documentElement.style.setProperty('--abertura', '7s')));
   await page.reload();
   await isMoving(page);
   const places = await readPlaces(page);
@@ -268,7 +268,7 @@ test('a câmara desliza em "Ajustar", com o menu do tópico atrás', async ({ pa
     return Math.abs(menu.offsetLeft + menu.offsetWidth / 2 - (box.left + box.right) / 2);
   });
   expect(gap).toBeLessThan(2);
-  await page.addStyleTag({ content: ':root:root:root { --glide: .1s }' });
+  await page.addStyleTag({ content: ':root:root:root { --mapa: .1s }' });
 });
 
 for (const [name, act] of Object.entries({
@@ -324,8 +324,8 @@ test('a cor do ramo passa do tópico para os filhos, em onda', async ({ page }) 
   const [first, child, next, line] = [await readDelays('#node-a'), await readDelays('#node-a1'), await readDelays('#node-a2'), await readDelays('[data-line=a2]')];
   expect(Math.max(...first)).toBe(0);
   expect(Math.max(...child)).toBe(70);
-  expect(Math.max(...next)).toBe(105);
-  expect(Math.max(...line)).toBe(105);
+  expect(Math.max(...next)).toBe(70);
+  expect(Math.max(...line)).toBe(70);
   // O que fica guardado são logo as cores finais
   await settled(page);
   await expect(page.locator('#node-a')).toHaveCSS('background-color', 'rgb(29, 78, 216)');
@@ -335,7 +335,7 @@ test('a cor do ramo passa do tópico para os filhos, em onda', async ({ page }) 
 test('as cores passam de um tema para o outro aos poucos', async ({ page }) => {
   await page.getByRole('button', { name: 'Aparência' }).click();
   await settled(page);
-  await slowDown(page, '--theme: 3s;');
+  await slowDown(page, '--tema: 3s;');
   const read = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
   const start = await read();
   await page.getByRole('button', { name: 'Noite' }).click();

@@ -37,7 +37,7 @@ export function useSlidingPill(value: string | null) {
     const last = lastRef.current;
     lastRef.current = left;
     if (last !== null && left !== null && last !== left) {
-      play(pill, [{ translate: `${last - left}px 0` }, { translate: '0 0' }], 'enter', 'settle');
+      play(pill, [{ translate: `${last - left}px 0` }, { translate: '0 0' }], 'medio', 'sai');
     }
   }, [value]);
   return ref;
