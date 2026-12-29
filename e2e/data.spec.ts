@@ -21,7 +21,7 @@ test.beforeEach(async ({ page }) => {
   await page.context().route(/^https?:\/\/(?!localhost)/, route => route.abort());
   // Nenhuma mensagem pode vir em janelas do browser
   page.on('dialog', dialog => {
-    if (dialog.message().startsWith('Tem certeza')) return dialog.accept();
+    if (dialog.message().startsWith('Eliminar o mapa')) return dialog.accept();
     throw new Error(`alert ou confirm inesperado: ${dialog.message()}`);
   });
 });
@@ -174,7 +174,7 @@ test.describe('arranque', () => {
     await page.goto('/');
     await openList(page);
     await page.getByText('Mapa um').hover();
-    await page.getByTitle('Excluir Mapa').first().click();
+    await page.getByTitle('Eliminar mapa').first().click();
     await expect(title(page)).toHaveValue('Mapa dois');
     await page.reload();
     await expect(title(page)).toHaveValue('Mapa dois');
@@ -209,7 +209,7 @@ test.describe('arranque', () => {
     await fill(page);
     await openList(page);
     await page.getByText('Mapa um').hover();
-    await page.getByTitle('Excluir Mapa').first().click();
+    await page.getByTitle('Eliminar mapa').first().click();
     await expect(title(page)).toHaveValue('Mapa dois');
     await expect(notice(page)).toHaveCount(0);
     await fill(page);

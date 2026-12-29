@@ -349,7 +349,7 @@ export default function App() {
             <div className="absolute right-4 bottom-4 pointer-events-auto z-10 animate-fade-in hidden md:flex items-center gap-2 bg-slate-900 text-slate-100 px-4 py-3 rounded-2xl shadow-xl border border-slate-800">
               <Sparkles size={16} className="text-amber-400 animate-pulse" />
               <p className="text-xs font-semibold">
-                Dica: Toque duas vezes em um balão para editar seu texto!
+                Dica: faz duplo clique num tópico para editar o texto.
               </p>
             </div>
           )}

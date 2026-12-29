@@ -40,7 +40,7 @@ export function createDefaultMindMap(): MindMap {
     // Root Node
     {
       id: rootId,
-      text: 'Novo Projeto 🚀',
+      text: 'Novo projeto 🚀',
       x: 0,
       y: 0,
       parentId: null,
@@ -56,7 +56,7 @@ export function createDefaultMindMap(): MindMap {
     // Main Branch 1 - Pesquisa
     {
       id: branch1Id,
-      text: 'Pesquisa & Planejamento 💡',
+      text: 'Pesquisa e planeamento 💡',
       x: -240,
       y: -100,
       parentId: rootId,
@@ -72,7 +72,7 @@ export function createDefaultMindMap(): MindMap {
     },
     {
       id: 'sub-1a',
-      text: 'Análise de Concorrentes 📊',
+      text: 'Análise de concorrentes 📊',
       x: -440,
       y: -150,
       parentId: branch1Id,
@@ -88,7 +88,7 @@ export function createDefaultMindMap(): MindMap {
     },
     {
       id: 'sub-1b',
-      text: 'Entrevistas de Usuários 👥',
+      text: 'Entrevistas a utilizadores 👥',
       x: -440,
       y: -50,
       parentId: branch1Id,
@@ -106,7 +106,7 @@ export function createDefaultMindMap(): MindMap {
     // Main Branch 2 - Design
     {
       id: branch2Id,
-      text: 'Design da Experiência 🎨',
+      text: 'Design da experiência 🎨',
       x: 240,
       y: -100,
       parentId: rootId,
@@ -122,7 +122,7 @@ export function createDefaultMindMap(): MindMap {
     },
     {
       id: 'sub-2a',
-      text: 'Paleta de Cores 🌈',
+      text: 'Paleta de cores 🌈',
       x: 440,
       y: -150,
       parentId: branch2Id,
@@ -138,7 +138,7 @@ export function createDefaultMindMap(): MindMap {
     },
     {
       id: 'sub-2b',
-      text: 'Protótipos Interativos 📱',
+      text: 'Protótipos interativos 📱',
       x: 440,
       y: -50,
       parentId: branch2Id,
@@ -172,7 +172,7 @@ export function createDefaultMindMap(): MindMap {
     },
     {
       id: 'sub-3a',
-      text: 'Modelagem do Banco 🗄️',
+      text: 'Modelo da base de dados 🗄️',
       x: -440,
       y: 70,
       parentId: branch3Id,
@@ -188,7 +188,7 @@ export function createDefaultMindMap(): MindMap {
     },
     {
       id: 'sub-3b',
-      text: 'Componentes UI / React ⚛️',
+      text: 'Componentes da interface ⚛️',
       x: -440,
       y: 170,
       parentId: branch3Id,
@@ -206,7 +206,7 @@ export function createDefaultMindMap(): MindMap {
     // Main Branch 4 - Lançamento
     {
       id: branch4Id,
-      text: 'Crescimento & Marketing 🚀',
+      text: 'Crescimento e marketing 🚀',
       x: 240,
       y: 120,
       parentId: rootId,
@@ -222,7 +222,7 @@ export function createDefaultMindMap(): MindMap {
     },
     {
       id: 'sub-4a',
-      text: 'Campanha Social Media 📢',
+      text: 'Campanha nas redes sociais 📢',
       x: 440,
       y: 70,
       parentId: branch4Id,
@@ -238,7 +238,7 @@ export function createDefaultMindMap(): MindMap {
     },
     {
       id: 'sub-4b',
-      text: 'E-mail Marketing ✉️',
+      text: 'Marketing por e-mail ✉️',
       x: 440,
       y: 170,
       parentId: branch4Id,
@@ -256,7 +256,7 @@ export function createDefaultMindMap(): MindMap {
 
   return {
     id: 'demo-map',
-    name: 'Planejamento do Meu Projeto 🎯',
+    name: 'Planeamento do meu projeto 🎯',
     nodes: autoLayoutMindMap(nodes),
     createdAt: new Date().toISOString(),
     updatedAt: new Date().toISOString(),

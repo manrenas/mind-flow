@@ -21,7 +21,7 @@ export default function EditTopicModal({ text, onChangeText, onSave, onClose }: 
         <div className="px-6 py-4 border-b border-slate-100 flex justify-between items-center bg-indigo-50/50">
           <h3 className="font-bold text-slate-800 text-base flex items-center gap-2">
             <FileText size={18} className="text-indigo-600" />
-            Editar Texto do Balão
+            Editar texto do tópico
           </h3>
           <button
             type="button"
@@ -40,7 +40,8 @@ export default function EditTopicModal({ text, onChangeText, onSave, onClose }: 
             value={text}
             onChange={(e) => onChangeText(e.target.value)}
             className="w-full h-24 p-3 border border-slate-200 rounded-2xl focus:outline-none focus:ring-2 focus:ring-indigo-500 font-medium text-slate-700 bg-slate-50 text-sm resize-none"
-            placeholder="Insira o conteúdo do balão..."
+            placeholder="Escreve o texto do tópico..."
+            aria-label="Texto do tópico"
             autoFocus
             onKeyDown={(e) => {
               if (e.key === 'Enter' && !e.shiftKey) {
@@ -53,7 +54,7 @@ export default function EditTopicModal({ text, onChangeText, onSave, onClose }: 
           {/* Emoji Helper Palette */}
           <div>
             <span className="text-xs font-bold text-slate-400 uppercase tracking-wider block mb-2">
-              Adicionar Ícone Rápido
+              Juntar um emoji
             </span>
             <div className="flex flex-wrap gap-1.5">
               {['💡', '🚀', '📊', '💻', '🎯', '🎨', '📢', '✉️', '👥', '🌈', '⚛️', '📝', '🌟', '❤️', '🔥'].map((emoji) => (
@@ -84,7 +85,7 @@ export default function EditTopicModal({ text, onChangeText, onSave, onClose }: 
             className="px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-xs rounded-xl flex items-center gap-1.5 shadow-lg shadow-indigo-600/10 active:scale-95 transition-all cursor-pointer"
           >
             <Check size={14} />
-            Salvar Alterações
+            Guardar
           </button>
         </div>
       </div>

@@ -36,7 +36,7 @@ export default function MapsSidebar({
   const formatDate = (dateStr: string) => {
     try {
       const date = new Date(dateStr);
-      return date.toLocaleDateString('pt-BR', {
+      return date.toLocaleDateString('pt-PT', {
         day: '2-digit',
         month: '2-digit',
         year: 'numeric',
@@ -58,7 +58,7 @@ export default function MapsSidebar({
           </div>
           <div>
             <h2 className="font-bold text-base leading-tight">Mind Flow</h2>
-            <span className="text-xs text-slate-400">Gerenciador de Mapas</span>
+            <span className="text-xs text-slate-400">Os meus mapas</span>
           </div>
         </div>
         <button
@@ -82,7 +82,7 @@ export default function MapsSidebar({
           className="w-full py-3 px-4 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-sm font-semibold flex items-center justify-center gap-2 shadow-lg shadow-indigo-600/20 active:scale-95 transition-all cursor-pointer"
         >
           <Plus size={18} />
-          Criar Novo Mapa
+          Criar novo mapa
         </button>
       </div>
 
@@ -92,7 +92,8 @@ export default function MapsSidebar({
           <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
           <input
             type="text"
-            placeholder="Buscar mapas mentais..."
+            placeholder="Procurar mapas..."
+            aria-label="Procurar mapas"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             className="w-full pl-10 pr-4 py-2 bg-slate-800 border border-slate-700/50 rounded-xl text-sm focus:outline-none focus:border-indigo-500 text-slate-200 placeholder-slate-500 transition-colors"
@@ -104,7 +105,7 @@ export default function MapsSidebar({
       <div className="flex-1 overflow-y-auto px-2 py-3 space-y-1 touch-pan-y">
         {filteredMaps.length === 0 ? (
           <div className="text-center py-8 text-slate-500 text-sm">
-            Nenhum mapa encontrado
+            Não há mapas com esse nome
           </div>
         ) : (
           filteredMaps.map(map => {
@@ -147,7 +148,7 @@ export default function MapsSidebar({
                       }}
                       aria-label={`Duplicar ${map.name}`}
                       className="size-8 flex items-center justify-center cursor-pointer text-slate-400 hover:text-indigo-400 hover:bg-slate-700/50 rounded transition-colors"
-                      title="Duplicar Mapa"
+                      title="Duplicar mapa"
                     >
                       <Copy size={16} />
                     </button>
@@ -155,13 +156,13 @@ export default function MapsSidebar({
                       <button
                         onClick={(e) => {
                           e.stopPropagation();
-                          if (confirm(`Tem certeza que deseja excluir o mapa "${map.name}"?`)) {
+                          if (confirm(`Eliminar o mapa «${map.name}»?`)) {
                             onDeleteMap(map.id);
                           }
                         }}
                         aria-label={`Eliminar ${map.name}`}
                         className="size-8 flex items-center justify-center cursor-pointer text-slate-400 hover:text-rose-500 hover:bg-slate-700/50 rounded transition-colors"
-                        title="Excluir Mapa"
+                        title="Eliminar mapa"
                       >
                         <Trash size={16} />
                       </button>

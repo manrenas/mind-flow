@@ -298,3 +298,30 @@ test.describe('em ecrãs táteis', () => {
     }
   }
 });
+
+test('os textos estão em português europeu e dizem sempre "tópico"', async ({ page }) => {
+  const wrong = /bal[ãõ]|\bnós?\b|sub-n|salvar|baixar|buscar|exclu|customiz|gerenci|planej|usuári|\btoque|\buse\b|\btela\b|navegando|selecione|insira|deseja|certeza|arquivo|\bfonte|\bseu\b|\bundo\b|\bredo\b/i;
+  for (const width of [390, 1280]) {
+    for (const open of Object.values(SCREENS)) {
+      await openApp(page, width, 780);
+      await open(page);
+      const texts = await page.locator('body').evaluate(body =>
+        [...body.querySelectorAll('*')].flatMap(el => [
+          ...[...el.childNodes].filter(n => n.nodeType === 3).map(n => n.textContent!),
+          ...['title', 'aria-label', 'placeholder'].map(name => el.getAttribute(name) ?? ''),
+        ])
+      );
+      expect(texts.filter(text => wrong.test(text))).toEqual([]);
+      await page.goto('about:blank');
+    }
+  }
+  // E o mapa de exemplo, que só vê quem ainda não tem mapas
+  const fresh = await page.context().browser()!.newPage();
+  await fresh.route(/^https?:\/\/(?!localhost)/, route => route.abort());
+  await fresh.goto('http://localhost:4273/');
+  await expect(fresh.locator('.mind-map-node')).toHaveCount(13);
+  expect(await fresh.locator('main').innerText()).not.toMatch(wrong);
+  await expect(fresh.getByRole('textbox', { name: 'Nome do mapa' })).toHaveValue('Planeamento do meu projeto 🎯');
+  expect(await fresh.locator('html').getAttribute('lang')).toBe('pt-PT');
+  await fresh.close();
+});

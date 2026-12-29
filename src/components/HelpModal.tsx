@@ -1,6 +1,17 @@
 import React from 'react';
 import { HelpCircle, X } from 'lucide-react';
 
+const Key = ({ children }: { children: React.ReactNode }) => (
+  <kbd className="bg-slate-100 border border-slate-300 px-1 rounded text-xs font-mono">{children}</kbd>
+);
+
+const Topic = ({ title, children }: { title: string; children: React.ReactNode }) => (
+  <section>
+    <h4 className="font-bold text-sm mb-1 text-indigo-700">{title}</h4>
+    {children}
+  </section>
+);
+
 export default function HelpModal({ onClose }: { onClose: () => void }) {
   return (
     <div className="fixed inset-0 z-[110] flex items-center justify-center p-4">
@@ -26,55 +37,40 @@ export default function HelpModal({ onClose }: { onClose: () => void }) {
           </button>
         </div>
 
-        <div className="p-6 space-y-4 text-sm text-slate-600 leading-relaxed max-h-[60vh] overflow-y-auto">
-          <div>
-            <h4 className="font-bold text-slate-800 text-xs uppercase tracking-wider mb-1.5 text-indigo-600">
-              Navegando na Tela
-            </h4>
+        <div className="p-6 space-y-5 text-sm text-slate-600 leading-relaxed max-h-[60dvh] overflow-y-auto">
+          <Topic title="Mover e ampliar">
             <p>
-              Arrasta o fundo para mover o mapa, ou usa a roda do rato ou dois dedos no trackpad. Para fazer zoom, usa <kbd className="bg-slate-100 border px-1 rounded text-xs font-mono">Ctrl/Cmd</kbd> com a roda, afasta ou junta dois dedos, ou carrega em <strong>+</strong> e <strong>−</strong>. O botão <strong>Ajustar</strong> mostra o mapa inteiro.
+              Arrasta o fundo para mover o mapa, ou usa a roda do rato ou dois dedos no trackpad. Para ampliar, usa <Key>Ctrl/Cmd</Key> com a roda, ou afasta dois dedos. O botão <strong>Ajustar</strong> mostra o mapa inteiro.
             </p>
-          </div>
+          </Topic>
 
-          <div>
-            <h4 className="font-bold text-slate-800 text-xs uppercase tracking-wider mb-1.5 text-indigo-600">
-              Criação e Edição
-            </h4>
+          <Topic title="Criar e editar">
             <ul className="list-disc pl-5 space-y-1">
-              <li>Toque em um balão para selecioná-lo.</li>
-              <li>Use o menu flutuante abaixo do balão (<strong>+</strong>, lápis, paleta ou lixo) para criar, editar, estilizar ou apagar.</li>
-              <li>Toque duas vezes em qualquer balão para alterar seu texto e escolher emojis.</li>
+              <li>Toca num tópico para o selecionar. Aparece um menu para adicionar, editar, mudar o estilo ou eliminar.</li>
+              <li>Toca duas vezes num tópico para mudar o texto.</li>
+              <li>No telemóvel, <strong>Adicionar</strong>, na barra de baixo, junta um tópico ao que está selecionado, ou ao principal se não houver nenhum.</li>
             </ul>
-          </div>
+          </Topic>
 
-          <div>
-            <h4 className="font-bold text-slate-800 text-xs uppercase tracking-wider mb-1.5 text-indigo-600">
-              Customização Completa
-            </h4>
+          <Topic title="Mudar o estilo">
             <p>
-              No menu do balão, toque na <strong>paleta</strong> para abrir o painel de estilo (formato, cores e linhas). No computador o painel aparece à direita; no telemóvel sobe a partir de baixo.
+              No menu do tópico, a <strong>paleta</strong> abre o painel com o formato, as cores e a linha. No computador fica à direita do mapa; no telemóvel, por baixo.
             </p>
-          </div>
+          </Topic>
 
-          <div>
-            <h4 className="font-bold text-slate-800 text-xs uppercase tracking-wider mb-1.5 text-indigo-600">
-              Atalhos de Teclado
-            </h4>
+          <Topic title="Atalhos de teclado">
             <ul className="list-disc pl-5 space-y-1">
-              <li><kbd className="bg-slate-100 border px-1 rounded text-xs font-mono">Ctrl/Cmd+Z</kbd> desfazer · <kbd className="bg-slate-100 border px-1 rounded text-xs font-mono">Ctrl/Cmd+Y</kbd> refazer</li>
-              <li><kbd className="bg-slate-100 border px-1 rounded text-xs font-mono">Tab</kbd> adicionar sub-nó</li>
-              <li><kbd className="bg-slate-100 border px-1 rounded text-xs font-mono">Delete</kbd> apagar nó · <kbd className="bg-slate-100 border px-1 rounded text-xs font-mono">Esc</kbd> fechar / desselecionar</li>
+              <li><Key>Ctrl/Cmd+Z</Key> desfazer · <Key>Ctrl/Cmd+Y</Key> refazer</li>
+              <li><Key>Tab</Key> adicionar um tópico ao selecionado</li>
+              <li><Key>Delete</Key> eliminar o tópico · <Key>Esc</Key> fechar ou tirar a seleção</li>
             </ul>
-          </div>
+          </Topic>
 
-          <div>
-            <h4 className="font-bold text-slate-800 text-xs uppercase tracking-wider mb-1.5 text-indigo-600">
-              Exportar e Guardar
-            </h4>
+          <Topic title="Guardar e exportar">
             <p>
-              As tuas criações são guardadas automaticamente no próprio navegador. Usa o botão <strong>Exportar</strong> no topo para descarregar o mapa como imagem (PNG), vetor (SVG) ou ficheiro de backup (JSON).
+              Os mapas ficam guardados neste navegador. Para os teres noutro sítio, usa <strong>Exportar</strong>: imagem (PNG), vetor (SVG) ou cópia (JSON), que podes voltar a importar. No telemóvel está no menu <strong>⋯</strong>.
             </p>
-          </div>
+          </Topic>
         </div>
 
         <div className="px-6 py-4 bg-slate-50 border-t border-slate-100 flex items-center justify-between gap-3">
@@ -85,7 +81,7 @@ export default function HelpModal({ onClose }: { onClose: () => void }) {
             onClick={onClose}
             className="px-5 py-2 bg-slate-800 hover:bg-slate-900 text-white font-bold text-xs rounded-xl"
           >
-            Entendido!
+            Entendido
           </button>
         </div>
       </div>
