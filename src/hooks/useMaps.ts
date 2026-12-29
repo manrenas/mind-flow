@@ -14,7 +14,6 @@ import {
   openStorage,
   Original,
   readRecord,
-  saveIndex,
   saveLast,
   saveMap,
 } from '../utils/mapStore';
@@ -26,11 +25,11 @@ import {
   describeNewerMaps,
   describeNoSpaceForChanges,
   describeReadOnly,
-  describeSaveError,
 } from '../utils/messages';
 import { hasLegacyChanges, importLegacyChanges, isMigrated, LEGACY_KEY, migrate, withLock } from '../utils/migration';
 import { HistorySnapshot, useHistory } from './useHistory';
 import type { Notice } from './useNotices';
+import { useSaving } from './useSaving';
 
 /** An old version writes on every step of a drag: wait until it has been quiet for this long */
 const LEGACY_QUIET_MS = 2000;
@@ -66,13 +65,12 @@ export function useMaps({ notify, dismiss }: MapsOptions) {
   // The refs are ahead of the state: several changes may come before the next render
   const activeMapIdRef = useRef(activeMapId);
   const mapsRef = useRef(maps);
-  /** Maps with changes that are not in the storage */
-  const unsavedRef = useRef(new Set<string>());
   const readOnlyRef = useRef(new Set<string>());
   /** Originals that did not fit in a backup and are still in their place */
   const unkeptRef = useRef<Original[]>([]);
   const hasStartedRef = useRef(false);
   const history = useHistory();
+  const { saveState, unsaved, saveSoon, flush } = useSaving({ storage, getMaps: () => mapsRef.current, notify, dismiss });
 
   if (failure) throw failure; // for the ErrorBoundary
 
@@ -93,6 +91,7 @@ export function useMaps({ notify, dismiss }: MapsOptions) {
   const refreshOriginals = () => setOriginals([...unkeptRef.current, ...listBackups(storage)]);
 
   const openMap = (id: string) => {
+    flush();
     activeMapIdRef.current = id;
     setActiveMapId(id);
     try {
@@ -131,7 +130,7 @@ export function useMaps({ notify, dismiss }: MapsOptions) {
       const example = createDefaultMindMap();
       if (readRecord(storage, example.id)) example.id = `map-${Date.now()}`;
       loaded.maps.unshift(example);
-      unsavedRef.current.add(example.id); // saved with the first change
+      unsaved.add(example.id); // saved with the first change
     }
     const candidates = [tabStorage.getItem(TAB_MAP_KEY), loaded.lastId, ...loaded.maps.map(m => m.id)];
     const firstId = candidates.find(id => id !== avoidId && loaded.maps.some(m => m.id === id))!;
@@ -157,6 +156,7 @@ export function useMaps({ notify, dismiss }: MapsOptions) {
 
     const importChanges = async () => {
       if (!hasLegacyChanges(storage)) return;
+      flush(); // it looks at the stored maps to know which ones were edited
       try {
         const changes = await withLock(storage, () => importLegacyChanges(storage));
         if (changes.maps.length > 0) {
@@ -190,25 +190,9 @@ export function useMaps({ notify, dismiss }: MapsOptions) {
     };
   }, [status]);
 
-  /** Writes only what is different between two lists of maps, plus what failed before. */
+  /** Takes note of what is different between two lists of maps, to be saved. */
   const persist = (prev: MindMap[], next: MindMap[]) => {
-    const unsaved = unsavedRef.current;
-    next.forEach(m => {
-      if (!prev.includes(m)) unsaved.add(m.id);
-    });
     const removed = prev.filter(m => !next.some(n => n.id === m.id));
-
-    let hasFailed = false;
-    const attempt = (action: () => void) => {
-      try {
-        action();
-        return true;
-      } catch (e) {
-        console.error('Failed saving to localStorage', e);
-        hasFailed = true;
-        return false;
-      }
-    };
     removed.forEach(m => {
       try {
         // So that what is kept of a deleted map is its last version, if there is room for it
@@ -216,15 +200,10 @@ export function useMaps({ notify, dismiss }: MapsOptions) {
       } catch {
         // The version that was already stored is kept instead
       }
-      attempt(() => deleteStoredMap(storage, m.id));
+      deleteStoredMap(storage, m.id);
     });
-    next
-      .filter(m => unsaved.has(m.id))
-      .forEach(m => attempt(() => saveMap(storage, m)) && unsaved.delete(m.id));
-    attempt(() => saveIndex(storage, next));
-
-    if (hasFailed) notify(describeSaveError());
-    else dismiss(describeSaveError().id);
+    saveSoon(next.filter(m => !prev.includes(m)).map(m => m.id));
+    if (removed.length > 0) flush();
   };
 
   const applySnapshot = (snapshot: HistorySnapshot | null) => {
@@ -497,6 +476,7 @@ export function useMaps({ notify, dismiss }: MapsOptions) {
     activeMapId,
     status,
     isPersistent,
+    saveState,
     originals,
     canUndo: history.canUndo,
     canRedo: history.canRedo,

@@ -1,10 +1,12 @@
 import React from 'react';
+import type { SaveState } from '../hooks/useSaving';
 import { GitCommit, HelpCircle, Menu, RotateCcw, RotateCw } from 'lucide-react';
 
 interface HeaderProps {
   mapName: string;
   /** False when the browser does not let the app store anything */
   isPersistent: boolean;
+  saveState: SaveState;
   canUndo: boolean;
   canRedo: boolean;
   onOpenSidebar: () => void;
@@ -17,6 +19,12 @@ interface HeaderProps {
   children?: React.ReactNode;
 }
 
+const SAVE_LABELS: Record<SaveState, string> = {
+  saving: 'A guardar…',
+  saved: 'Guardado neste navegador',
+  error: 'Não foi possível guardar',
+};
+
 const iconButton =
   'size-9 shrink-0 flex items-center justify-center rounded-lg text-slate-600 hover:bg-slate-100 transition-colors cursor-pointer disabled:text-slate-400 disabled:bg-transparent disabled:cursor-not-allowed';
 
@@ -27,6 +35,7 @@ const iconButton =
 export default function Header({
   mapName,
   isPersistent,
+  saveState,
   canUndo,
   canRedo,
   onOpenSidebar,
@@ -63,12 +72,10 @@ export default function Header({
           />
         </div>
         {/* The height is fixed, so that a change of state never moves the name */}
-        <p data-testid="save-state" className="h-4 px-1 text-xs leading-4 text-slate-500 truncate">
-          {isPersistent ? (
-            <span className="phone:hidden">Guardado automaticamente neste navegador</span>
-          ) : (
-            'Nada fica guardado neste navegador'
-          )}
+        <p data-testid="save-state" className={`h-4 px-1 text-xs leading-4 truncate ${
+            isPersistent && saveState === 'error' ? 'font-semibold text-rose-700' : 'text-slate-500'
+          }`}>
+          {!isPersistent ? 'Nada fica guardado neste navegador' : SAVE_LABELS[saveState]}
         </p>
       </div>
 

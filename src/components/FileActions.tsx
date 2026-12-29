@@ -1,7 +1,7 @@
 import React from 'react';
 import { Upload } from 'lucide-react';
 import { MindMap } from '../types';
-import { downloadFile, exportToPNG, exportToSVG, toFilename } from '../utils/export';
+import { downloadMap, exportToPNG, exportToSVG } from '../utils/export';
 
 export interface FileActionsProps {
   map: MindMap;
@@ -17,7 +17,7 @@ const itemStyle =
 /** Export and import, as items of a menu. */
 export default function FileActions({ map, onImport, onExportError, onDone }: FileActionsProps) {
   const exportJSON = () =>
-    downloadFile(JSON.stringify(map, null, 2), `${toFilename(map.name)}.json`, 'application/json');
+    downloadMap(map);
 
   const exports = [
     { label: 'Exportar imagem (PNG)', dot: 'bg-emerald-500', onClick: () => exportToPNG(map).catch(onExportError) },

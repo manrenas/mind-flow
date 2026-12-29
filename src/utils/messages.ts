@@ -113,8 +113,11 @@ export const describeReadOnly = (): Message => ({
   text: 'Este mapa está aberto só para leitura, porque não há espaço para guardar o original estragado. Descarrega-o na lista de mapas.',
 });
 
-export const describeSaveError = () => ({
-  id: 'gravacao',
+export const SAVE_ERROR_ID = 'gravacao';
+
+export const describeSaveError = (onDownload: () => void) => ({
+  id: SAVE_ERROR_ID,
   tone: 'error' as const,
-  text: 'Não foi possível guardar as últimas alterações: o armazenamento do navegador está cheio. Exporta o mapa para não as perderes.',
+  text: 'Não foi possível guardar as últimas alterações: o armazenamento do navegador está cheio. Descarrega o mapa para não as perderes.',
+  actions: [{ label: 'Descarregar mapa', onClick: onDownload }],
 });

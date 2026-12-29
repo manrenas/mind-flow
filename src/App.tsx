@@ -30,6 +30,7 @@ export default function App() {
     activeMapId,
     status,
     isPersistent,
+    saveState,
     originals,
     canUndo,
     canRedo,
@@ -300,6 +301,7 @@ export default function App() {
         <Header
           mapName={activeMap.name || ''}
           isPersistent={isPersistent}
+          saveState={saveState}
           canUndo={canUndo}
           canRedo={canRedo}
           onOpenSidebar={() => setIsLeftSidebarOpen(true)}

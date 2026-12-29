@@ -153,11 +153,11 @@ test.describe('barra inferior', () => {
       await page.keyboard.press('Enter');
     };
     await add();
-    expect(await readParent()).toBe('raiz');
+    await expect.poll(readParent).toBe('raiz');
     await page.keyboard.press('Escape');
     await page.locator('#node-a').click();
     await add();
-    expect(await readParent()).toBe('a');
+    await expect.poll(readParent).toBe('a');
 
     await bar(page).getByRole('button', { name: 'Desfazer' }).click();
     await expect(page.locator('.mind-map-node')).toHaveCount(6);

@@ -1,21 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { BrowserContext, expect, Page, test } from '@playwright/test';
 import { makeTopic } from '../src/utils/testMaps';
-
-const topics = (page: Page) => page.locator('.mind-map-node');
-const notice = (page: Page) => page.getByTestId('notice');
-
-const makeMap = (id: string, props: object = {}) => ({
-  id,
-  name: `Mapa ${id}`,
-  nodes: [makeTopic('r', null, { text: `Raiz ${id}` }), makeTopic('a', 'r', { x: 200 })],
-  createdAt: '2026-01-01T00:00:00.000Z',
-  updatedAt: '2026-01-01T00:00:00.000Z',
-  themeColor: '#8B5CF6',
-  gridType: 'dots',
-  lineType: 'curved',
-  ...props,
-});
+import { dump, fill, makeMap, notice, openList, saveState, seed, seedLegacy, title, topics } from './helpers';
 
 test.beforeEach(async ({ page }) => {
   await page.context().route(/^https?:\/\/(?!localhost)/, route => route.abort());
@@ -85,29 +71,6 @@ test('uma exportação PNG que falha avisa na interface', async ({ page }) => {
 const LEGACY = 'mind_flow_maps';
 const real = () => readFile('src/utils/fixtures/mind_flow_maps.json', 'utf8');
 
-/** Põe dados no armazenamento antes de a app abrir, uma só vez */
-async function seed(context: BrowserContext, data: Record<string, string>) {
-  const page = await context.newPage();
-  await page.route('**/*', route => route.fulfill({ contentType: 'text/html', body: '<p>vazio' }));
-  await page.goto('/');
-  await page.evaluate(items => Object.entries(items).forEach(([k, v]) => localStorage.setItem(k, v)), data);
-  await page.close();
-}
-const seedLegacy = (context: BrowserContext, maps: unknown[]) => seed(context, { [LEGACY]: JSON.stringify(maps) });
-const dump = (page: Page) => page.evaluate(() => ({ ...localStorage }) as Record<string, string>);
-/** Enche o armazenamento até ao último carácter */
-const fill = (page: Page) =>
-  page.evaluate(() => {
-    let text = '';
-    for (let step = 1 << 22; step >= 1; step = step >> 1) {
-      try {
-        localStorage.setItem('enchimento', text + 'x'.repeat(step));
-        text += 'x'.repeat(step);
-      } catch {}
-    }
-  });
-const openList = (page: Page) => page.getByTitle('Os meus mapas').click();
-const title = (page: Page) => page.getByRole('textbox', { name: 'Nome do mapa' });
 async function readDownload(page: Page, click: () => Promise<void>) {
   const downloading = page.waitForEvent('download');
   await click();
@@ -298,8 +261,9 @@ test.describe('como em http://IP:3000 no telemóvel', () => {
     await page.goto('/');
     await expect(topics(page)).toHaveCount(13);
     await expect(notice(page)).toContainText('nada do que fizeres aqui fica guardado');
-    await expect(page.getByText('Guardado automaticamente')).toHaveCount(0);
+    await expect(saveState(page)).toHaveText('Nada fica guardado neste navegador');
     await title(page).fill('Ainda dá para usar');
+    await expect(saveState(page)).toHaveText('Nada fica guardado neste navegador');
     await expect(title(page)).toHaveValue('Ainda dá para usar');
   });
 });

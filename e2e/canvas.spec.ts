@@ -4,6 +4,7 @@ import type { MindMapNode } from '../src/types';
 import { makeTopic, makeVariedMap } from '../src/utils/testMaps';
 
 const topics = (page: Page) => page.locator('.mind-map-node > [id^="node-"]');
+const waitUntilSaved = (page: Page) => expect(page.getByTestId('save-state')).toHaveText('Guardado neste navegador');
 const canvas = (page: Page) => page.locator('#mindmap-main-canvas');
 
 async function openMap(page: Page, nodes: MindMapNode[], name = 'Análise de Teste') {
@@ -217,6 +218,7 @@ test('abrir um mapa antigo não lhe muda os dados', async ({ page }) => {
   await openMap(page, makeVariedMap(20));
   await page.reload();
   await expect(topics(page)).toHaveCount(20);
+  await waitUntilSaved(page);
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('mind_flow:map:m')!).map.nodes);
   expect(saved).toEqual(makeVariedMap(20));
 });
@@ -267,10 +269,12 @@ test('o menu do tópico não muda de tamanho com o zoom nem sai do ecrã', async
   }
 });
 
-const readPositions = (page: Page) =>
-  page.evaluate(() =>
+const readPositions = async (page: Page) => {
+  await waitUntilSaved(page);
+  return page.evaluate(() =>
     JSON.parse(localStorage.getItem('mind_flow:map:demo-map')!).map.nodes.map((n: MindMapNode) => [n.id, n.x, n.y])
   );
+};
 
 test('aumentar a letra ou o texto e voltar atrás repõe as posições exatas', async ({ page }) => {
   await page.route(/^https?:\/\/(?!localhost)/, route => route.abort());
