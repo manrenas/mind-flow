@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { MindMap, MindMapNode } from '../types';
 import { createDefaultMindMap, COLORS } from '../utils/defaultData';
 import { autoLayoutMindMap, editTopic, insertTopic } from '../utils/layout';
+import { ParsedMap, parseMap } from '../utils/parseMap';
 import { HistorySnapshot, useHistory } from './useHistory';
 
 const STORAGE_KEY = 'mind_flow_maps';
@@ -288,27 +289,15 @@ export function useMaps() {
     return organizedNodes;
   };
 
-  // Add a map read from a backup file. Returns false if it does not look like a map
-  const importMap = (parsed: any) => {
-    // Validate keys briefly
-    if (!(parsed && typeof parsed === 'object' && parsed.name && Array.isArray(parsed.nodes))) {
-      return false;
+  // Add a map read from a backup file, as a new one. Nothing changes if it is not a map
+  const importMap = (data: unknown): ParsedMap => {
+    const parsed = parseMap(data);
+    if (parsed.ok) {
+      const importedMap = { ...parsed.map, id: `map-imported-${Date.now()}`, updatedAt: new Date().toISOString() };
+      updateMapsState(prev => [importedMap, ...prev]);
+      setActiveMapId(importedMap.id);
     }
-
-    const importedMap: MindMap = {
-      id: `map-imported-${Date.now()}`,
-      name: parsed.name,
-      nodes: parsed.nodes,
-      createdAt: parsed.createdAt || new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
-      themeColor: parsed.themeColor || '#8B5CF6',
-      gridType: parsed.gridType || 'dots',
-      lineType: parsed.lineType || 'curved'
-    };
-
-    updateMapsState(prev => [importedMap, ...prev]);
-    setActiveMapId(importedMap.id);
-    return true;
+    return parsed;
   };
 
   // Theme Line toggler

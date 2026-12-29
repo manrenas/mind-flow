@@ -134,28 +134,23 @@ export async function exportToSVG(map: MindMap) {
 }
 
 /**
- * Exports mind map as a high resolution PNG, painted from the same SVG.
+ * Exports mind map as a high resolution PNG, painted from the same SVG. Fails if the browser cannot draw it.
  */
 export async function exportToPNG(map: MindMap) {
   if (map.nodes.length === 0) return;
 
-  try {
-    const { svg, width, height } = buildSVG(map, { fontCSS: await getFontCSS(map), watermark: true });
-    const image = new Image();
-    image.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
-    await image.decode();
+  const { svg, width, height } = buildSVG(map, { fontCSS: await getFontCSS(map), watermark: true });
+  const image = new Image();
+  image.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+  await image.decode();
 
-    const scale = getPNGScale(width, height);
-    const canvas = document.createElement('canvas');
-    canvas.width = Math.floor(width * scale);
-    canvas.height = Math.floor(height * scale);
-    canvas.getContext('2d')!.drawImage(image, 0, 0, canvas.width, canvas.height);
+  const scale = getPNGScale(width, height);
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.floor(width * scale);
+  canvas.height = Math.floor(height * scale);
+  canvas.getContext('2d')!.drawImage(image, 0, 0, canvas.width, canvas.height);
 
-    const blob = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, 'image/png'));
-    if (!blob) throw new Error('Empty canvas');
-    downloadFile(blob, `${toFilename(map.name)}.png`, 'image/png');
-  } catch (err) {
-    console.error('PNG Export failed', err);
-    alert('Não foi possível exportar a imagem PNG. Experimenta exportar em SVG.');
-  }
+  const blob = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, 'image/png'));
+  if (!blob) throw new Error('Empty canvas');
+  downloadFile(blob, `${toFilename(map.name)}.png`, 'image/png');
 }

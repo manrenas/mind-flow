@@ -2,8 +2,10 @@ import React, { useEffect, useLayoutEffect, useReducer, useRef, useState } from 
 import { Sparkles } from 'lucide-react';
 import { MindMapNode, ViewportState } from './types';
 import { useMaps } from './hooks/useMaps';
+import { useNotices } from './hooks/useNotices';
 import { useShortcuts } from './hooks/useShortcuts';
 import { onFontsLoaded } from './utils/fonts';
+import { describeImport } from './utils/messages';
 import { fitView, openingView, revealTopic, ZOOM_STEP, zoomAt } from './utils/viewport';
 import CanvasControls from './components/CanvasControls';
 import EditTopicModal from './components/EditTopicModal';
@@ -14,6 +16,7 @@ import LoadingScreen from './components/LoadingScreen';
 import MapsSidebar from './components/MapsSidebar';
 import MindMapCanvas from './components/MindMapCanvas';
 import NodeDetailsPanel from './components/NodeDetailsPanel';
+import Notices from './components/Notices';
 
 export default function App() {
   const {
@@ -38,6 +41,7 @@ export default function App() {
     organizeActiveMap,
     setLineType,
   } = useMaps();
+  const { notices, notify, dismiss } = useNotices();
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
   const [viewport, setViewport] = useState<ViewportState>({ x: 0, y: 0, zoom: 1 });
   const canvasAreaRef = useRef<HTMLElement>(null);
@@ -147,26 +151,22 @@ export default function App() {
     if (organizedNodes) showWholeMap(organizedNodes);
   };
 
-  const handleImportJSON = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
+  const handleImportJSON = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const input = e.target;
+    const file = input.files?.[0];
     if (!file) return;
 
-    const reader = new FileReader();
-    reader.onload = (event) => {
-      try {
-        if (importMap(JSON.parse(event.target?.result as string))) {
-          setSelectedNodeId(null);
-          alert('Mapa Mental importado com sucesso!');
-        } else {
-          alert('Erro: Arquivo JSON de mapa mental inválido.');
-        }
-      } catch (err) {
-        alert('Erro ao carregar o arquivo JSON.');
-      }
-    };
-    reader.readAsText(file);
-    // clear input
-    e.target.value = '';
+    let data: unknown;
+    try {
+      data = JSON.parse(await file.text());
+    } catch {
+      data = null; // Not a map either
+    }
+    input.value = ''; // so that the same file can be chosen again
+
+    const result = importMap(data);
+    if (result.ok) setSelectedNodeId(null);
+    notify(describeImport(result));
   };
 
   // Escape closes one thing at a time, from the top layer down
@@ -247,6 +247,9 @@ export default function App() {
             onToggle={() => setIsExportDropdownOpen(!isExportDropdownOpen)}
             onClose={() => setIsExportDropdownOpen(false)}
             onImport={handleImportJSON}
+            onExportError={() =>
+              notify({ tone: 'error', text: 'Não foi possível exportar a imagem PNG. Experimenta exportar em SVG.' })
+            }
           />
         </Header>
 
@@ -342,6 +345,8 @@ export default function App() {
 
       {/* 5. DIALOG: COMO USAR (HELP GUIDE) */}
       {isHelpOpen && <HelpModal onClose={() => setIsHelpOpen(false)} />}
+
+      <Notices notices={notices} onDismiss={dismiss} />
     </div>
   );
 }

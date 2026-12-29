@@ -9,9 +9,10 @@ interface ExportMenuProps {
   onToggle: () => void;
   onClose: () => void;
   onImport: (e: React.ChangeEvent<HTMLInputElement>) => void;
+  onExportError: () => void;
 }
 
-export default function ExportMenu({ map, isOpen, onToggle, onClose, onImport }: ExportMenuProps) {
+export default function ExportMenu({ map, isOpen, onToggle, onClose, onImport, onExportError }: ExportMenuProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const handleExportJSON = () => {
@@ -37,7 +38,7 @@ export default function ExportMenu({ map, isOpen, onToggle, onClose, onImport }:
             <div className="absolute right-0 mt-2 w-48 bg-white border border-slate-200 rounded-xl shadow-xl py-1.5 z-50 animate-scale-up">
               <button
                 onClick={() => {
-                  exportToPNG(map);
+                  exportToPNG(map).catch(onExportError);
                   onClose();
                 }}
                 className="w-full text-left px-4 py-2 text-slate-700 hover:bg-slate-50 text-xs font-medium flex items-center gap-2"
