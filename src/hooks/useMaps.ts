@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { MindMap, MindMapNode } from '../types';
-import { createDefaultMindMap, COLORS } from '../utils/defaultData';
+import { createDefaultMindMap } from '../utils/defaultData';
 import { autoLayoutMindMap, editTopic, insertTopic } from '../utils/layout';
+import { childColors, paintTopic } from '../utils/paint';
 import { parseMap } from '../utils/parseMap';
 import {
   addBackup,
@@ -420,6 +421,19 @@ export function useMaps({ notices, notify, dismiss }: MapsOptions) {
     );
   };
 
+  /** Colour of a topic and, if asked, of everything that hangs from it, as a single step. */
+  const paintNode = (nodeId: string, color: string, withBranch: boolean) => {
+    updateMapsState(
+      prev =>
+        prev.map(m =>
+          m.id === activeMapId
+            ? { ...m, updatedAt: new Date().toISOString(), nodes: paintTopic(m.nodes, nodeId, color, withBranch) }
+            : m
+        ),
+      `${nodeId}:paint`
+    );
+  };
+
   // Starts a new topic. Returns it, or null if the parent is gone. See `confirmNewNode`
   const addChildNode = (parentId: string) => {
     const mapId = activeMapIdRef.current;
@@ -429,36 +443,17 @@ export function useMaps({ notices, notify, dismiss }: MapsOptions) {
     const parentNode = currentMap.nodes.find(n => n.id === parentId);
     if (!parentNode || !canEdit(mapId)) return null;
 
-    const parentColorKey = Object.keys(COLORS).find(
-      k => COLORS[k as keyof typeof COLORS].bg === parentNode.color
-    );
-    let childBg = '#EFF6FF';
-    let childText = '#1E40AF';
-    let childBorder = '#DBEAFE';
-
-    if (parentColorKey) {
-      const lightKey = `${parentColorKey}Light` as keyof typeof COLORS;
-      if (COLORS[lightKey]) {
-        childBg = COLORS[lightKey].bg;
-        childText = COLORS[lightKey].text;
-        childBorder = COLORS[lightKey].border;
-      }
-    }
-
     const newChild: MindMapNode = {
       id: `node-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
       text: 'Novo Tópico',
       x: 0, // insertTopic finds the place
       y: 0,
       parentId,
-      color: childBg,
-      textColor: childText,
-      borderColor: childBorder,
+      ...childColors(parentNode, currentMap.nodes.filter(n => n.parentId === parentId).length),
       shape: 'rounded',
       fontSize: 13,
       isBold: false,
       isItalic: false,
-      lineColor: parentNode.color,
       lineWidth: 2,
     };
 
@@ -580,6 +575,7 @@ export function useMaps({ notices, notify, dismiss }: MapsOptions) {
     importMap,
     updateNodePosition,
     updateNodeProperties,
+    paintNode,
     addChildNode,
     newNodeId: draft?.nodeId ?? null,
     confirmNewNode,

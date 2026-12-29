@@ -24,11 +24,6 @@ export const COLORS = {
   slateLight: { bg: '#F8FAFC', text: '#334155', border: '#E2E8F0' },
 };
 
-export const COLOR_PALETTE = [
-  '#8B5CF6', '#3B82F6', '#06B6D4', '#10B981', '#F59E0B', '#F97316', '#F43F5E', '#6366F1', '#64748B',
-  '#ECFDF5', '#F5F3FF', '#EFF6FF', '#EEF2FF', '#FFF7ED', '#FFE4E6', '#FFFFFF', '#000000'
-];
-
 export function createDefaultMindMap(): MindMap {
   const rootId = 'root-node';
   const branch1Id = 'branch-1';

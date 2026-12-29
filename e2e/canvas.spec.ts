@@ -258,7 +258,7 @@ test('o menu do tópico não muda de tamanho com o zoom nem sai do ecrã', async
 
   // The style panel takes part of the canvas away
   await page.locator('.node-action-menu button').nth(2).click();
-  await expect(page.getByRole('slider').first()).toBeVisible();
+  await expect(page.getByRole('tablist')).toBeVisible();
   await expectMenuInside(page);
 
   // Even with the topic off screen, in any direction
@@ -293,6 +293,7 @@ test('aumentar a letra ou o texto e voltar atrás repõe as posições exatas', 
   };
   await page.locator('.node-action-menu button').nth(2).click();
 
+  await page.getByRole('tab', { name: 'Texto' }).click();
   const slider = page.getByRole('slider').first();
   const fontSize = Number(await slider.inputValue());
   for (let size = fontSize; size <= 28; size++) await slider.fill(String(size));

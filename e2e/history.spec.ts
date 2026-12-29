@@ -26,10 +26,10 @@ async function drag(page: Page, topic: Locator, dx: number, dy: number) {
   await page.mouse.move(x + dx, y + dy, { steps: 8 });
   await page.mouse.up();
 }
-const openPanel = async (page: Page, id: string) => {
+const openPanel = async (page: Page, id: string, tab = 'Texto') => {
   await page.locator(`#node-${id}`).click();
   await page.getByRole('button', { name: 'Estilo do tópico' }).click();
-  await expect(panel(page)).toBeVisible();
+  await panel(page).getByRole('tab', { name: tab }).click();
 };
 
 // Um botão desativado falha depressa
@@ -103,7 +103,7 @@ test('uma tecla premida num slider é um passo', async ({ page }) => {
 
 test('escolher uma cor é um passo, e escolher outra é outro', async ({ page }) => {
   const before = await readTopics(page);
-  await openPanel(page, 'b');
+  await openPanel(page, 'b', 'Cor');
   const pick = (colors: string[]) =>
     panel(page).locator('input[type=color]').first().evaluate((input: HTMLInputElement, all) => {
       const { set } = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!;

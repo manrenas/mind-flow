@@ -47,7 +47,7 @@ const STATES: Record<string, (page: Page) => Promise<Locator | null>> = {
   'sem nada aberto': async () => null,
   'com o painel de estilo': async page => {
     await openPanel(page);
-    return page.getByRole('slider').first();
+    return page.getByRole('tab', { name: 'Cor' });
   },
   'com o menu "mais"': async page => {
     const { width, height } = page.viewportSize()!;
@@ -269,16 +269,18 @@ test.describe('painel de estilo no telemóvel', () => {
         if (isLying(width, height)) expect(box.width).toBeLessThanOrEqual(width / 2);
         else expect(box.height).toBeLessThanOrEqual(height / 2 + 0.5);
         expect(box.y + box.height).toBeCloseTo(height - 12, 0);
-        const expectVisible = async () => {
+        const expectVisible = () => expect(async () => {
           const topic = (await page.locator(`#node-${id}`).boundingBox())!;
           const free = await readFreeArea(page);
           expect(topic.y).toBeGreaterThanOrEqual(free.top);
           expect(topic.y + topic.height).toBeLessThanOrEqual(free.bottom);
           expect(topic.x).toBeGreaterThanOrEqual(free.left);
           expect(topic.x + topic.width).toBeLessThanOrEqual(free.right);
-        };
+        }).toPass({ timeout: 2000 });
         await expectVisible();
         // Continua à vista quando cresce, e nada recebe o toque por ele
+        await panel(page).getByRole('tab', { name: 'Texto' }).click();
+        await expectVisible();
         await panel(page).getByRole('slider').first().fill('24');
         await expectVisible();
         await page.locator(`#node-${id}`).click({ trial: true });
@@ -291,6 +293,7 @@ test.describe('painel de estilo no telemóvel', () => {
   test('cada formato mostra a sua forma', async ({ page }) => {
     await openApp(page, 390, 780);
     await openPanel(page);
+    await panel(page).getByRole('tab', { name: 'Forma' }).click();
     const shapes = await panel(page).getByRole('group', { name: 'Formato' }).getByRole('button').evaluateAll(buttons =>
       buttons.map(b => {
         const { width, height, borderRadius, borderStyle } = getComputedStyle(b.querySelector('[data-shape]')!);
@@ -304,6 +307,16 @@ test.describe('painel de estilo no telemóvel', () => {
 
 const SCREENS: typeof STATES = {
   ...STATES,
+  ...Object.fromEntries(
+    ['Texto', 'Forma', 'Linha'].map(name => [
+      `no separador ${name}`,
+      async (page: Page) => {
+        await openPanel(page);
+        await page.getByRole('tab', { name }).click();
+        return page.getByRole('tab', { name });
+      },
+    ])
+  ),
   'com a janela de texto': async page => {
     await page.locator('#node-c').dblclick();
     return page.locator('textarea');

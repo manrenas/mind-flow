@@ -1,13 +1,15 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Bold, Italic } from 'lucide-react';
 import { MindMapNode } from '../types';
+import { textOn } from '../utils/color';
+import { DEFAULT_LINE_COLOR, PALE_COLORS, SOLID_COLORS, TEXT_COLORS } from '../utils/palette';
+import { ColorField, Segmented, Slider, textField } from './controls';
 import Panel from './Panel';
-import { COLOR_PALETTE } from '../utils/defaultData';
-import { DEFAULT_LINE_COLOR, TEXT_COLORS } from '../utils/palette';
 
 interface NodeDetailsPanelProps {
   node: MindMapNode;
   onUpdateNode: (updated: Partial<MindMapNode>) => void;
+  onPaint: (color: string) => void;
   /** A slider was released, a colour was chosen or the text was left: what follows is another step */
   onInteractionEnd: () => void;
   onClose: () => void;
@@ -15,11 +17,11 @@ interface NodeDetailsPanelProps {
 
 /** Each one is drawn as it looks on the map */
 const SHAPES: { id: MindMapNode['shape']; label: string; preview: string }[] = [
-  { id: 'rounded', label: 'Arredondado', preview: 'w-7 h-4.5 rounded-md border-2' },
-  { id: 'pill', label: 'Pílula', preview: 'w-7 h-4.5 rounded-full border-2' },
-  { id: 'circle', label: 'Círculo', preview: 'w-5 h-5 rounded-full border-2' },
-  { id: 'rectangle', label: 'Retângulo', preview: 'w-7 h-4.5 rounded-none border-2' },
-  { id: 'cloud', label: 'Nuvem', preview: 'w-7 h-4.5 rounded-lg border-2 border-dashed' },
+  { id: 'rounded', label: 'Suave', preview: 'w-9 h-6 rounded-lg' },
+  { id: 'pill', label: 'Pílula', preview: 'w-9 h-6 rounded-full' },
+  { id: 'circle', label: 'Círculo', preview: 'size-6 rounded-full' },
+  { id: 'rectangle', label: 'Reto', preview: 'w-9 h-6 rounded-none' },
+  { id: 'cloud', label: 'Nuvem', preview: 'w-9 h-6 rounded-lg border-dashed' },
 ];
 
 const LINE_STYLES = [
@@ -28,58 +30,37 @@ const LINE_STYLES = [
   { id: 'dotted', label: 'Pontilhado' },
 ] as const;
 
-const choice = (isActive: boolean) =>
-  `h-9 px-3 border rounded-lg text-xs font-medium transition-colors cursor-pointer ${
-    isActive ? 'bg-soft border-accent text-ink' : 'bg-pane border-line text-ink hover:bg-soft'
-  }`;
+const isSame = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 
-function Section({ title, children }: { title: string; children: React.ReactNode }) {
+function Swatches({ label, colors, value, onChange }: { label: string; colors: string[]; value: string; onChange: (color: string) => void }) {
   return (
-    <div role="group" aria-label={title} className="space-y-2">
-      <h3 className="text-xs font-semibold text-muted">{title}</h3>
-      {children}
+    <div role="group" aria-label={label} className="grid grid-cols-6">
+      {colors.map(color => (
+        <button
+          key={color}
+          type="button"
+          onClick={() => onChange(color)}
+          aria-label={`Cor ${color}`}
+          aria-pressed={isSame(color, value)}
+          className="group h-11 desk:h-12 flex items-center justify-center rounded-full cursor-pointer"
+        >
+          <span
+            className="size-9 rounded-full ring-1 ring-line group-aria-pressed:ring-[3px] group-aria-pressed:ring-accent group-aria-pressed:ring-offset-2 ring-offset-pane"
+            style={{ backgroundColor: color }}
+          />
+        </button>
+      ))}
     </div>
   );
 }
 
-function ColorField({ label, value, onChange }: { label: string; value: string; onChange: (color: string) => void }) {
-  return (
-    <label className="flex items-center gap-3 text-xs font-medium text-ink cursor-pointer">
-      <input type="color" value={value} onChange={e => onChange(e.target.value)} className="w-9 h-9 rounded-md cursor-pointer" />
-      {label}
-    </label>
-  );
-}
+const toggle =
+  'flex-1 h-11 flex items-center justify-center gap-2 rounded-2xl bg-soft text-sm font-semibold cursor-pointer aria-pressed:bg-accent aria-pressed:text-on-accent';
 
-interface SliderProps {
-  label: string;
-  value: number;
-  min: number;
-  max: number;
-  onChange: (value: number) => void;
-}
+type Tab = 'Cor' | 'Texto' | 'Forma' | 'Linha';
 
-function Slider({ label, value, min, max, onChange }: SliderProps) {
-  return (
-    <label className="block text-xs font-medium text-ink">
-      <span className="flex justify-between">
-        {label}
-        <span className="font-semibold text-ink tabular-nums">{value} px</span>
-      </span>
-      <input
-        type="range"
-        min={min}
-        max={max}
-        value={value}
-        onChange={e => onChange(parseInt(e.target.value))}
-        className="block w-full cursor-pointer accent-accent"
-      />
-    </label>
-  );
-}
-
-/** Style of a topic: beside the map in a computer, under it in a phone. It never covers the map. */
-export default function NodeDetailsPanel({ node, onUpdateNode, onInteractionEnd, onClose }: NodeDetailsPanelProps) {
+/** Style of a topic: beside the map in a computer, under it in a phone. */
+export default function NodeDetailsPanel({ node, onUpdateNode, onPaint, onInteractionEnd, onClose }: NodeDetailsPanelProps) {
   const panelRef = useRef<HTMLElement>(null);
   const onEndRef = useRef(onInteractionEnd);
   onEndRef.current = onInteractionEnd;
@@ -114,121 +95,118 @@ export default function NodeDetailsPanel({ node, onUpdateNode, onInteractionEnd,
     };
   }, []);
 
-  const isRoot = node.parentId === null;
+  // The root has no line to a parent
+  const tabs: Tab[] = node.parentId === null ? ['Cor', 'Texto', 'Forma'] : ['Cor', 'Texto', 'Forma', 'Linha'];
+  const [chosenTab, setTab] = useState<Tab>('Cor');
+  const tab = tabs.includes(chosenTab) ? chosenTab : 'Cor';
+
+  const handleTabKey = (e: React.KeyboardEvent) => {
+    const step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+    if (!step) return;
+    const next = tabs[(tabs.indexOf(tab) + step + tabs.length) % tabs.length];
+    setTab(next);
+    document.getElementById(`separador-${next}`)?.focus();
+  };
+
+  const automatic = textOn(node.color);
+  const textChoice = isSame(node.textColor, automatic)
+    ? 'auto'
+    : TEXT_COLORS.find(({ color }) => isSame(color, node.textColor))?.color ?? null;
 
   return (
     <Panel ref={panelRef} title="Estilo do tópico" isHalf onClose={onClose}>
-      <div className="space-y-5">
-        <Section title="Texto">
-          <input
-            type="text"
-            value={node.text}
-            onChange={e => onUpdateNode({ text: e.target.value })}
-            className="w-full px-3 py-2 border border-line rounded-lg focus:outline-none focus:ring-2 focus:ring-accent bg-soft font-medium text-sm"
-            placeholder="Escreve o texto..."
-            aria-label="Texto do tópico"
-          />
-          <div className="flex gap-2">
-            <button
-              type="button"
-              aria-pressed={node.isBold}
-              onClick={() => onUpdateNode({ isBold: !node.isBold })}
-              className={`flex-1 flex items-center justify-center gap-2 ${choice(node.isBold)}`}
-            >
-              <Bold size={16} /> Negrito
-            </button>
-            <button
-              type="button"
-              aria-pressed={node.isItalic}
-              onClick={() => onUpdateNode({ isItalic: !node.isItalic })}
-              className={`flex-1 flex items-center justify-center gap-2 ${choice(node.isItalic)}`}
-            >
-              <Italic size={16} /> Itálico
-            </button>
-          </div>
-          <Slider label="Tamanho da letra" value={node.fontSize} min={11} max={28} onChange={fontSize => onUpdateNode({ fontSize })} />
-        </Section>
+      <div role="tablist" aria-label="Estilo" onKeyDown={handleTabKey} className="flex p-1 rounded-[1.1rem] bg-soft">
+        {tabs.map(name => (
+          <button
+            key={name}
+            id={`separador-${name}`}
+            type="button"
+            role="tab"
+            aria-selected={name === tab}
+            aria-controls="separador"
+            tabIndex={name === tab ? 0 : -1}
+            onClick={() => setTab(name)}
+            className="flex-1 h-11 px-1.5 rounded-xl text-sm font-semibold cursor-pointer aria-selected:bg-raised aria-selected:shadow-sm"
+          >
+            {name}
+          </button>
+        ))}
+      </div>
 
-        <Section title="Formato">
-          <div className="grid grid-cols-2 gap-2">
+      <div key={tab} id="separador" role="tabpanel" aria-labelledby={`separador-${tab}`} className="pt-2.5 space-y-2">
+        {tab === 'Cor' && (
+          <>
+            <Swatches label="Cores fortes" colors={SOLID_COLORS} value={node.color} onChange={onPaint} />
+            <Swatches label="Cores claras" colors={PALE_COLORS} value={node.color} onChange={onPaint} />
+            <div className="px-2">
+              <ColorField label="Outra cor" value={node.color} onChange={onPaint} />
+            </div>
+          </>
+        )}
+
+        {tab === 'Texto' && (
+          <>
+            <input
+              type="text"
+              value={node.text}
+              onChange={e => onUpdateNode({ text: e.target.value })}
+              className={textField}
+              placeholder="Escreve o texto..."
+              aria-label="Texto do tópico"
+            />
+            <div className="flex gap-2">
+              <button type="button" aria-pressed={node.isBold} onClick={() => onUpdateNode({ isBold: !node.isBold })} className={toggle}>
+                <Bold size={16} /> Negrito
+              </button>
+              <button type="button" aria-pressed={node.isItalic} onClick={() => onUpdateNode({ isItalic: !node.isItalic })} className={toggle}>
+                <Italic size={16} /> Itálico
+              </button>
+            </div>
+            <div className="px-2">
+              <Slider label="Tamanho da letra" value={node.fontSize} min={11} max={28} onChange={fontSize => onUpdateNode({ fontSize })} />
+            </div>
+            <Segmented
+              label="Cor do texto"
+              options={[{ id: 'auto', label: 'Automática' }, ...TEXT_COLORS.map(({ color, label }) => ({ id: color, label }))]}
+              value={textChoice}
+              onChange={id => onUpdateNode({ textColor: id === 'auto' ? automatic : id })}
+            />
+            <div className="px-2">
+              <ColorField label="Outra cor do texto" value={node.textColor} onChange={textColor => onUpdateNode({ textColor })} />
+            </div>
+          </>
+        )}
+
+        {tab === 'Forma' && (
+          <div role="group" aria-label="Formato" className="grid grid-cols-5 gap-1">
             {SHAPES.map(({ id, label, preview }) => (
               <button
                 key={id}
                 type="button"
                 aria-pressed={node.shape === id}
                 onClick={() => onUpdateNode({ shape: id })}
-                className={`flex items-center gap-2 ${choice(node.shape === id)}`}
+                className="min-w-0 py-3 flex flex-col items-center gap-2 rounded-2xl text-xs font-semibold cursor-pointer hover:bg-soft aria-pressed:bg-accent aria-pressed:text-on-accent"
               >
-                <span className="w-7 shrink-0 flex justify-center">
-                  <span data-shape={id} className={`block border-current ${preview}`} />
-                </span>
+                <span data-shape={id} className={`block border-[2.5px] border-current ${preview}`} />
                 {label}
               </button>
             ))}
           </div>
-        </Section>
+        )}
 
-        <Section title="Cor de fundo">
-          <div className="grid grid-cols-[repeat(auto-fill,minmax(2.75rem,1fr))] gap-1">
-            {COLOR_PALETTE.map(color => {
-              const isActive = node.color.toLowerCase() === color.toLowerCase();
-              return (
-                <button
-                  key={color}
-                  type="button"
-                  onClick={() => onUpdateNode({ color, borderColor: color })}
-                  aria-label={`Cor ${color}`}
-                  aria-pressed={isActive}
-                  title={color}
-                  className="h-11 flex items-center justify-center rounded-full cursor-pointer"
-                >
-                  <span
-                    className={`size-8 rounded-full border border-line ${isActive ? 'ring-2 ring-accent ring-offset-2' : ''}`}
-                    style={{ backgroundColor: color }}
-                  />
-                </button>
-              );
-            })}
-          </div>
-          <ColorField label="Outra cor de fundo" value={node.color} onChange={color => onUpdateNode({ color, borderColor: color })} />
-        </Section>
-
-        <Section title="Cor do texto">
-          <div className="flex gap-2">
-            {TEXT_COLORS.map(({ color, label }) => (
-              <button
-                key={color}
-                type="button"
-                aria-pressed={node.textColor === color}
-                onClick={() => onUpdateNode({ textColor: color })}
-                className={`flex-1 ${choice(node.textColor === color)}`}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-          <ColorField label="Outra cor do texto" value={node.textColor} onChange={textColor => onUpdateNode({ textColor })} />
-        </Section>
-
-        {/* The root has no line to a parent */}
-        {!isRoot && (
-          <Section title="Linha até ao tópico anterior">
-            <ColorField label="Cor da linha" value={node.lineColor || DEFAULT_LINE_COLOR} onChange={lineColor => onUpdateNode({ lineColor })} />
-            <Slider label="Espessura" value={node.lineWidth || 2} min={1} max={8} onChange={lineWidth => onUpdateNode({ lineWidth })} />
-            <div className="flex gap-1.5">
-              {LINE_STYLES.map(({ id, label }) => (
-                <button
-                  key={id}
-                  type="button"
-                  aria-pressed={(node.lineStyle || 'solid') === id}
-                  onClick={() => onUpdateNode({ lineStyle: id })}
-                  className={`flex-1 phone:px-1 ${choice((node.lineStyle || 'solid') === id)}`}
-                >
-                  {label}
-                </button>
-              ))}
+        {tab === 'Linha' && (
+          <>
+            <Segmented
+              label="Traço"
+              options={LINE_STYLES}
+              value={node.lineStyle || 'solid'}
+              onChange={lineStyle => onUpdateNode({ lineStyle })}
+            />
+            <div className="px-2 space-y-2">
+              <Slider label="Espessura" value={node.lineWidth || 2} min={1} max={8} onChange={lineWidth => onUpdateNode({ lineWidth })} />
+              <ColorField label="Cor da linha" value={node.lineColor || DEFAULT_LINE_COLOR} onChange={lineColor => onUpdateNode({ lineColor })} />
             </div>
-          </Section>
+          </>
         )}
       </div>
     </Panel>

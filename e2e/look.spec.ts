@@ -106,6 +106,10 @@ for (const [name, choose] of Object.entries(LOOKS)) {
     await page.locator('#node-branch-2').click();
     await page.getByRole('button', { name: 'Estilo do tópico' }).click();
     await check('estilo e aviso');
+    for (const tab of ['Texto', 'Forma', 'Linha']) {
+      await page.getByRole('tab', { name: tab }).click();
+      await check(tab);
+    }
     await page.keyboard.press('Escape');
     await page.getByRole('button', { name: 'Ajuda' }).click();
     await check('ajuda');

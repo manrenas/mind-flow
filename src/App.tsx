@@ -51,6 +51,7 @@ export default function App() {
     importMap,
     updateNodePosition,
     updateNodeProperties,
+    paintNode,
     addChildNode,
     newNodeId,
     confirmNewNode,
@@ -361,6 +362,7 @@ export default function App() {
       {isStyling && (
         <NodeDetailsPanel
           node={selectedNode}
+          onPaint={color => paintNode(selectedNode.id, color, false)}
           onUpdateNode={updatedProps => updateNodeProperties(selectedNode.id, updatedProps)}
           onInteractionEnd={endInteraction}
           onClose={closePanel}
