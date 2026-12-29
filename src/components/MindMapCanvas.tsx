@@ -1,7 +1,9 @@
 import React, { useRef, useState, useEffect } from 'react';
 import { MindMapNode, ViewportState } from '../types';
 import { MapMotion, toTransform } from '../hooks/useMapMotion';
+import type { TopicPositions } from '../hooks/useMaps';
 import { getConnectorPath } from '../utils/connector';
+import { getDescendants } from '../utils/layout';
 import { FONT_FAMILY, measureTopic } from '../utils/measure';
 import { DEFAULT_LINE_COLOR } from '../utils/palette';
 import { Screen, zoomAt } from '../utils/viewport';
@@ -14,7 +16,8 @@ interface MindMapCanvasProps {
   getScreen: () => Screen;
   motion: MapMotion;
   onSelectNode: (nodeId: string | null) => void;
-  onUpdateNodePosition: (nodeId: string, x: number, y: number) => void;
+  /** `isAlone`: without its branch */
+  onMoveTopic: (nodeId: string, start: TopicPositions, dx: number, dy: number, isAlone: boolean) => void;
   /** The moves until here were a single drag */
   onDragEnd: () => void;
   onAddChildNode: (parentId: string) => void;
@@ -45,9 +48,8 @@ type ActivePointer =
       nodeId: string;
       startX: number;
       startY: number;
-      nodeStartX: number;
-      nodeStartY: number;
-      dragging: boolean;
+      /** Where the topic and its branch were, once the drag starts */
+      start: TopicPositions | null;
     };
 
 export default function MindMapCanvas({
@@ -57,7 +59,7 @@ export default function MindMapCanvas({
   getScreen,
   motion,
   onSelectNode,
-  onUpdateNodePosition,
+  onMoveTopic,
   onDragEnd,
   onAddChildNode,
   onDeleteNode,
@@ -138,9 +140,7 @@ export default function MindMapCanvas({
       nodeId: node.id,
       startX: e.clientX,
       startY: e.clientY,
-      nodeStartX: node.x,
-      nodeStartY: node.y,
-      dragging: false,
+      start: null,
     };
 
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
@@ -165,21 +165,15 @@ export default function MindMapCanvas({
     const dyScreen = e.clientY - active.startY;
     const distance = Math.hypot(dxScreen, dyScreen);
 
-    if (!active.dragging && distance < DRAG_THRESHOLD_PX) {
-      return;
-    }
-
-    if (!active.dragging) {
-      active.dragging = true;
+    if (!active.start) {
+      if (distance < DRAG_THRESHOLD_PX) return;
+      const branch = getDescendants(nodes, active.nodeId).add(active.nodeId);
+      active.start = new Map(nodes.filter(n => branch.has(n.id)).map(({ id, x, y }) => [id, { x, y }]));
       setIsDraggingNode(true);
     }
 
     const { zoom } = motion.getShownViewport();
-    onUpdateNodePosition(
-      active.nodeId,
-      active.nodeStartX + dxScreen / zoom,
-      active.nodeStartY + dyScreen / zoom
-    );
+    onMoveTopic(active.nodeId, active.start, dxScreen / zoom, dyScreen / zoom, e.altKey);
   };
 
   const endPointer = (e: React.PointerEvent) => {

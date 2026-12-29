@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { MindMap, MindMapNode } from '../types';
 import { createDefaultMindMap } from '../utils/defaultData';
-import { autoLayoutMindMap, editTopic, insertTopic } from '../utils/layout';
+import { autoLayoutMindMap, editTopic, getDescendants, insertTopic } from '../utils/layout';
 import { childColors, paintTopic } from '../utils/paint';
 import { parseMap } from '../utils/parseMap';
 import {
@@ -62,21 +62,13 @@ interface Draft {
   nodes: MindMapNode[];
 }
 
+/** Where each topic of a branch is when a drag starts */
+export type TopicPositions = Map<string, { x: number; y: number }>;
+
 interface MapsOptions {
   notices: Notice[];
   notify: (notice: Omit<Notice, 'id'> & { id?: string }) => void;
   dismiss: (id: string) => void;
-}
-
-// Recursive Helper to collect all descendants of a node to delete them
-function getDescendantIds(nodeId: string, nodeList: MindMapNode[]): string[] {
-  const children = nodeList.filter(n => n.parentId === nodeId);
-  const childIds = children.map(c => c.id);
-  let allIds = [...childIds];
-  childIds.forEach(id => {
-    allIds = [...allIds, ...getDescendantIds(id, nodeList)];
-  });
-  return allIds;
 }
 
 /** The user's maps: loading, saving, undo/redo and every change to their content. */
@@ -419,13 +411,24 @@ export function useMaps({ notices, notify, dismiss }: MapsOptions) {
     );
   };
 
-  // Node editing & updating
-  const updateNodePosition = (nodeId: string, x: number, y: number) => {
-    updateMapsState(prev => 
+  /**
+   * Moves a topic, in a drag, by a distance from where it started. Its branch goes along, unless
+   * `isAlone`: then it goes back to where it was at the start.
+   */
+  const moveTopic = (nodeId: string, start: TopicPositions, dx: number, dy: number, isAlone: boolean) => {
+    const from = start.get(nodeId);
+    if (!from) return;
+    // The same distance for all of the branch, so that nothing changes inside it
+    const [stepX, stepY] = [Math.round(from.x + dx) - from.x, Math.round(from.y + dy) - from.y];
+    updateMapsState(prev =>
       prev.map(m => m.id === activeMapId ? {
         ...m,
         updatedAt: new Date().toISOString(),
-        nodes: m.nodes.map(n => n.id === nodeId ? { ...n, x: Math.round(x), y: Math.round(y) } : n)
+        nodes: m.nodes.map(n => {
+          const place = start.get(n.id);
+          if (!place) return n;
+          return isAlone && n.id !== nodeId ? { ...n, ...place } : { ...n, x: place.x + stepX, y: place.y + stepY };
+        })
       } : m),
       `drag:${nodeId}`
     );
@@ -517,8 +520,7 @@ export function useMaps({ notices, notify, dismiss }: MapsOptions) {
     const nodeToDelete = currentMap.nodes.find(n => n.id === nodeId);
     if (!nodeToDelete || nodeToDelete.parentId === null || !canEdit(mapId)) return null; // cannot delete root
 
-    const descendants = getDescendantIds(nodeId, currentMap.nodes);
-    const idsToRemove = new Set([nodeId, ...descendants]);
+    const idsToRemove = getDescendants(currentMap.nodes, nodeId).add(nodeId);
 
     updateMapsState(prev =>
       prev.map(m =>
@@ -606,7 +608,7 @@ export function useMaps({ notices, notify, dismiss }: MapsOptions) {
     eraseMaps,
     renameActiveMap,
     importMap,
-    updateNodePosition,
+    moveTopic,
     updateNodeProperties,
     paintNode,
     addChildNode,

@@ -186,7 +186,8 @@ export function insertTopic(nodes: MindMapNode[], topic: MindMapNode): MindMapNo
   return makeRoom(placed, topic.id, column.length > 0 ? y - height / 2 : undefined);
 }
 
-function getDescendants(nodes: MindMapNode[], nodeId: string): Set<string> {
+/** Everything that hangs from a topic, without it */
+export function getDescendants(nodes: MindMapNode[], nodeId: string): Set<string> {
   const found = new Set<string>();
   const queue = [nodeId];
   while (queue.length > 0) {

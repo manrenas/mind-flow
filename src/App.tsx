@@ -50,7 +50,7 @@ export default function App() {
     eraseMaps,
     renameActiveMap,
     importMap,
-    updateNodePosition,
+    moveTopic,
     updateNodeProperties,
     paintNode,
     addChildNode,
@@ -330,7 +330,7 @@ export default function App() {
             setSelectedNodeId(nodeId);
             if (nodeId === null) closePanel();
           }}
-          onUpdateNodePosition={updateNodePosition}
+          onMoveTopic={moveTopic}
           onDragEnd={endInteraction}
           onAddChildNode={handleAddChildNode}
           onDeleteNode={handleDeleteNode}

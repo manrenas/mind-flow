@@ -66,7 +66,7 @@ test('um arrasto é um passo, e outro arrasto é outro', async ({ page }) => {
 test('escrever no painel é um passo, até sair do campo', async ({ page }) => {
   const before = await readTopics(page);
   await openPanel(page, 'b');
-  const field = panel(page).getByRole('textbox').first();
+  const field = panel(page).getByPlaceholder('Escreve o texto...');
   await field.click();
   await page.keyboard.type(' com mais texto, para o tópico crescer bastante');
   await expectOneStep(page, before);
@@ -172,4 +172,45 @@ test('o que se desfaz também fica gravado', async ({ page }) => {
   await page.reload();
   await expect(topics(page)).toHaveCount(4);
   expect(JSON.parse((await dump(page))['mind_flow:map:um']).map.nodes[2]).toMatchObject({ x: 250, y: 30 });
+});
+
+/** Onde ficaram os tópicos, do que está gravado */
+const readPlaces = async (page: Page) => {
+  await expect(page.getByTestId('save-state')).toHaveText('Guardado neste navegador');
+  const { nodes } = JSON.parse((await dump(page))['mind_flow:map:um']).map;
+  return Object.fromEntries(nodes.map((n: any) => [n.id, [n.x, n.y]])) as Record<string, number[]>;
+};
+
+test('arrastar um tópico leva o ramo todo, num só passo', async ({ page }) => {
+  const nodes = [
+    makeTopic('r', null),
+    makeTopic('a1', 'a', { x: 400.5, y: -90 }), // um filho pode vir antes do pai
+    makeTopic('a', 'r', { x: 200, y: -60 }),
+    makeTopic('a11', 'a1', { x: 560, y: -120 }),
+    makeTopic('b', 'r', { x: 200, y: 60 }),
+  ];
+  await page.evaluate(map => {
+    localStorage.setItem('mind_flow:map:um', JSON.stringify({ version: 2, rev: 9, base: null, map }));
+  }, makeMap('um', { nodes }));
+  await page.reload();
+  await expect(topics(page)).toHaveCount(5);
+  const before = await readPlaces(page);
+
+  await drag(page, page.locator('#node-a'), 30, 90);
+  const after = await readPlaces(page);
+  const shift = [after.a[0] - before.a[0], after.a[1] - before.a[1]];
+  expect(shift[1]).toBeGreaterThan(50);
+  for (const id of ['a1', 'a11']) expect(after[id]).toEqual([before[id][0] + shift[0], before[id][1] + shift[1]]);
+  for (const id of ['r', 'b']) expect(after[id]).toEqual(before[id]);
+  await undo(page).click();
+  expect(await readPlaces(page)).toEqual(before);
+  await expect(undo(page)).toBeDisabled();
+
+  // Com Alt, só o tópico
+  await page.keyboard.down('Alt');
+  await drag(page, page.locator('#node-a'), 30, 90);
+  await page.keyboard.up('Alt');
+  const alone = await readPlaces(page);
+  expect(alone.a).not.toEqual(before.a);
+  for (const id of ['r', 'b', 'a1', 'a11']) expect(alone[id]).toEqual(before[id]);
 });
