@@ -106,8 +106,8 @@ const fill = (page: Page) =>
       } catch {}
     }
   });
-const openList = (page: Page) => page.getByTitle('Meus Mapas').click();
-const title = (page: Page) => page.getByTitle('Clique para renomear este mapa');
+const openList = (page: Page) => page.getByTitle('Os meus mapas').click();
+const title = (page: Page) => page.getByRole('textbox', { name: 'Nome do mapa' });
 async function readDownload(page: Page, click: () => Promise<void>) {
   const downloading = page.waitForEvent('download');
   await click();

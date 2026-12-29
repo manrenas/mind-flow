@@ -232,13 +232,13 @@ export default function App() {
       
       {/* 1. SIDEBAR: LIBRARY MANAGER (Left drawer) */}
       {isLeftSidebarOpen && (
-        <div className="absolute inset-0 z-[100] md:relative md:inset-auto md:w-80 md:h-full shrink-0 animate-fade-in flex">
-          {/* Backdrop on Mobile */}
+        <div className="absolute inset-0 z-[100] lg:relative lg:inset-auto lg:w-80 lg:h-full shrink-0 animate-fade-in flex">
+          {/* Below 1024 px it opens over the map: beside it, the top bar would have no room */}
           <div 
-            className="absolute inset-0 bg-black/50 md:hidden" 
+            className="absolute inset-0 bg-black/50 lg:hidden" 
             onClick={() => setIsLeftSidebarOpen(false)}
           />
-          <div className="relative w-4/5 max-w-sm h-full md:w-full md:max-w-none">
+          <div className="relative w-4/5 max-w-sm h-full lg:w-full lg:max-w-none">
             <MapsSidebar
               maps={maps}
               activeMapId={activeMapId}
@@ -260,7 +260,6 @@ export default function App() {
         <Header
           mapName={activeMap.name || ''}
           isPersistent={isPersistent}
-          isSidebarOpen={isLeftSidebarOpen}
           canUndo={canUndo}
           canRedo={canRedo}
           onOpenSidebar={() => setIsLeftSidebarOpen(true)}

@@ -5,7 +5,6 @@ interface HeaderProps {
   mapName: string;
   /** False when the browser does not let the app store anything */
   isPersistent: boolean;
-  isSidebarOpen: boolean;
   canUndo: boolean;
   canRedo: boolean;
   onOpenSidebar: () => void;
@@ -14,14 +13,20 @@ interface HeaderProps {
   onRedo: () => void;
   onOrganize: () => void;
   onOpenHelp: () => void;
-  /** Extra actions, shown between "Organizar" and "Ajuda" */
+  /** The export menu in a computer, the "mais" menu in a phone */
   children?: React.ReactNode;
 }
 
+const iconButton =
+  'size-9 shrink-0 flex items-center justify-center rounded-lg text-slate-600 hover:bg-slate-100 transition-colors cursor-pointer disabled:text-slate-400 disabled:bg-transparent disabled:cursor-not-allowed';
+
+/**
+ * Top bar. The name takes the space that the buttons leave, and is cut when it does not fit.
+ * In a phone only the menu, the name and "mais" stay here; the rest is in the bottom bar.
+ */
 export default function Header({
   mapName,
   isPersistent,
-  isSidebarOpen,
   canUndo,
   canRedo,
   onOpenSidebar,
@@ -33,86 +38,63 @@ export default function Header({
   children,
 }: HeaderProps) {
   return (
-    <header className="h-16 shrink-0 bg-white border-b border-slate-200 px-4 flex items-center justify-between gap-3 shadow-sm z-30">
-      
-      {/* Left menu and title */}
-      <div className="flex items-center gap-3 min-w-0">
-        <button
-          onClick={onOpenSidebar}
-          className="p-2.5 hover:bg-slate-100 rounded-xl text-slate-600 transition-colors cursor-pointer relative"
-          title="Meus Mapas"
-        >
-          <Menu size={20} />
-          {!isSidebarOpen && (
-            <span className="absolute top-2 right-2 w-2 h-2 bg-indigo-500 rounded-full animate-pulse md:hidden" />
-          )}
-        </button>
+    <header className="h-14 md:h-16 shrink-0 bg-white border-b border-slate-200 px-1.5 md:px-4 flex items-center gap-1 md:gap-3 shadow-sm z-30">
+      <button
+        type="button"
+        onClick={onOpenSidebar}
+        className={`${iconButton} max-md:size-11`}
+        title="Os meus mapas"
+        aria-label="Os meus mapas"
+      >
+        <Menu size={20} />
+      </button>
 
-        {/* Editable Map Title input */}
-        <div className="min-w-0">
-          <div className="flex items-center gap-2 min-w-0">
-            <span className="hidden sm:inline text-[10px] font-black uppercase tracking-[0.14em] text-indigo-600 shrink-0">
-              Mind Flow
-            </span>
-            <input
-              type="text"
-              value={mapName}
-              onChange={(e) => onRename(e.target.value)}
-              className="font-bold text-slate-800 text-sm md:text-base bg-transparent border-b border-transparent hover:border-slate-300 focus:border-indigo-500 focus:outline-none px-1 py-0.5 rounded transition-all max-w-[160px] md:max-w-[360px] truncate"
-              placeholder="Nome do Mapa Mental"
-              title="Clique para renomear este mapa"
-            />
-          </div>
-          <span className="hidden md:block text-[10px] text-slate-400 font-medium px-1 mt-0.5">
-            {isPersistent ? 'Guardado automaticamente neste navegador' : 'Nada fica guardado neste navegador'}
-          </span>
+      <div className="flex-1 min-w-0">
+        <div className="flex items-center gap-2">
+          <span className="hidden @4xl:inline text-xs font-bold text-indigo-700 shrink-0">Mind Flow</span>
+          <input
+            type="text"
+            value={mapName}
+            onChange={e => onRename(e.target.value)}
+            className="flex-1 min-w-0 w-full truncate font-bold text-slate-800 text-sm md:text-base bg-transparent border-b border-transparent hover:border-slate-300 focus:border-indigo-500 focus:outline-none px-1 rounded"
+            placeholder="Nome do mapa"
+            title="Mudar o nome do mapa"
+            aria-label="Nome do mapa"
+          />
         </div>
+        {/* The height is fixed, so that a change of state never moves the name */}
+        <p data-testid="save-state" className="h-4 px-1 text-xs leading-4 text-slate-500 truncate">
+          {isPersistent ? (
+            <span className="max-md:hidden">Guardado automaticamente neste navegador</span>
+          ) : (
+            'Nada fica guardado neste navegador'
+          )}
+        </p>
       </div>
 
-      {/* Center-Right Quick Actions */}
-      <div className="flex items-center gap-1.5 shrink-0">
-        {/* Undo */}
-        <button
-          onClick={onUndo}
-          disabled={!canUndo}
-          className={`p-2 rounded-lg transition-colors cursor-pointer ${
-            canUndo ? 'text-slate-600 hover:bg-slate-100' : 'text-slate-300 cursor-not-allowed'
-          }`}
-          title="Desfazer (Undo)"
-        >
-          <RotateCcw size={18} />
-        </button>
-
-        {/* Redo */}
-        <button
-          onClick={onRedo}
-          disabled={!canRedo}
-          className={`p-2 rounded-lg transition-colors cursor-pointer ${
-            canRedo ? 'text-slate-600 hover:bg-slate-100' : 'text-slate-300 cursor-not-allowed'
-          }`}
-          title="Refazer (Redo)"
-        >
-          <RotateCw size={18} />
-        </button>
-
-        {/* Auto-Layout organizes the map beautifully */}
-        <button
-          onClick={onOrganize}
-          className="px-3 py-1.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-600 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
-          title="Organizar layout automaticamente"
-        >
-          <GitCommit size={14} />
-          <span className="hidden md:inline">Organizar</span>
-        </button>
+      <div className="flex items-center gap-1 md:gap-1.5 shrink-0">
+        <div className="hidden md:contents">
+          <button type="button" onClick={onUndo} disabled={!canUndo} className={iconButton} title="Desfazer" aria-label="Desfazer">
+            <RotateCcw size={18} />
+          </button>
+          <button type="button" onClick={onRedo} disabled={!canRedo} className={iconButton} title="Refazer" aria-label="Refazer">
+            <RotateCw size={18} />
+          </button>
+          <button
+            type="button"
+            onClick={onOrganize}
+            className="h-9 min-w-9 px-2.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+            title="Organizar o mapa"
+            aria-label="Organizar"
+          >
+            <GitCommit size={16} />
+            <span className="hidden @2xl:inline">Organizar</span>
+          </button>
+        </div>
 
         {children}
 
-        {/* Help Button */}
-        <button
-          onClick={onOpenHelp}
-          className="p-2 text-slate-400 hover:text-slate-600 hover:bg-slate-50 rounded-lg transition-colors cursor-pointer"
-          title="Ajuda"
-        >
+        <button type="button" onClick={onOpenHelp} className={`${iconButton} max-md:hidden`} title="Ajuda" aria-label="Ajuda">
           <HelpCircle size={18} />
         </button>
       </div>

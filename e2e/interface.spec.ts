@@ -1,0 +1,168 @@
+import { expect, Locator, Page, test } from '@playwright/test';
+import { makeTopic } from '../src/utils/testMaps';
+
+const NAME = 'Planeamento completo do segundo semestre de Biologia e Química'.slice(0, 60);
+const SIZES = [
+  [320, 568], [360, 740], [390, 780], [430, 932], [768, 1024], [1024, 768], [1280, 800],
+] as const;
+
+const more = (page: Page) => page.getByRole('button', { name: 'Mais opções' });
+const panel = (page: Page) => page.getByRole('complementary', { name: 'Estilo do tópico' });
+
+async function openApp(page: Page, width: number, height: number) {
+  expect(NAME).toHaveLength(60);
+  await page.setViewportSize({ width, height });
+  await page.route(/^https?:\/\/(?!localhost)/, route => route.abort());
+  await page.addInitScript(map => {
+    if (!localStorage.mind_flow_maps) localStorage.mind_flow_maps = JSON.stringify([map, { ...map, id: 'm2' }]);
+  }, {
+    id: 'm', name: NAME, createdAt: '2026-01-01', updatedAt: '2026-01-01', themeColor: '', gridType: 'dots', lineType: 'curved',
+    nodes: [
+      makeTopic('raiz', null, { text: 'Biologia', shape: 'pill' }),
+      ...['a', 'b', 'c', 'd'].map((id, i) =>
+        makeTopic(id, 'raiz', { text: `Tópico ${id}`, x: i % 2 ? 260 : -260, y: i < 2 ? -120 : 120 })
+      ),
+    ],
+  });
+  await page.goto('/');
+  await expect(page.locator('.mind-map-node')).toHaveCount(5);
+}
+
+const openHelp = async (page: Page) => {
+  if (await more(page).isVisible()) await more(page).click();
+  await page.getByRole('button', { name: 'Ajuda' }).click();
+};
+const openPanel = async (page: Page, id = 'c') => {
+  await page.locator(`#node-${id}`).click();
+  await page.locator('.node-action-menu button').nth(2).click();
+};
+
+/** O que se abre por cima da app, com o elemento que tem de ficar visível */
+const STATES: Record<string, (page: Page) => Promise<Locator | null>> = {
+  'sem nada aberto': async () => null,
+  'com o painel de estilo': async page => {
+    await openPanel(page);
+    return page.getByRole('slider').first();
+  },
+  'com o menu "mais"': async page => {
+    const isPhone = page.viewportSize()!.width < 768;
+    await (isPhone ? more(page) : page.getByRole('button', { name: 'Exportar' })).click();
+    return page.getByRole('button', { name: /PNG/ });
+  },
+  'com a lista de mapas': async page => {
+    await page.getByTitle(/meus mapas/i).click();
+    return page.getByRole('button', { name: /novo mapa/i });
+  },
+  'com a Ajuda': async page => {
+    await openHelp(page);
+    return page.getByRole('heading', { name: /Como usar/ });
+  },
+};
+
+/** Botões, campos e textos visíveis dentro de um elemento, com o sítio que ocupam no ecrã */
+const readBoxes = (page: Page, selector: string) =>
+  page.locator(selector).evaluateAll(roots =>
+    roots.flatMap(root =>
+      [...root.querySelectorAll('button, input, [data-testid="save-state"]')]
+        // Um menu aberto a partir do topo fica por cima de propósito
+        .filter(el => !el.closest('[data-popover]') && el.checkVisibility() && el.getClientRects().length > 0)
+        .map(el => {
+          const { left, top, right, bottom } = el.getBoundingClientRect();
+          return { name: el.getAttribute('aria-label') || el.textContent || el.tagName, left, top, right, bottom };
+        })
+    )
+  );
+
+for (const [width, height] of SIZES) {
+  for (const [state, open] of Object.entries(STATES)) {
+    test(`a ${width} px, ${state}, nada no topo nem na barra se sobrepõe ou sai do ecrã`, async ({ page }) => {
+      await openApp(page, width, height);
+      const opened = await open(page);
+      if (opened) await expect(opened).toBeVisible();
+      await page.waitForTimeout(300); // animações
+
+      const boxes = await readBoxes(page, 'header, nav[aria-label="Ações do mapa"]');
+      expect(boxes.length).toBeGreaterThanOrEqual(3);
+      const wrong = boxes.flatMap((a, i) => [
+        ...(a.left < 0 || a.top < 0 || a.right > width || a.bottom > height ? [`${a.name} sai do ecrã`] : []),
+        ...boxes
+          .slice(i + 1)
+          .filter(b => a.left < b.right - 0.5 && b.left < a.right - 0.5 && a.top < b.bottom - 0.5 && b.top < a.bottom - 0.5)
+          .map(b => `${a.name} × ${b.name}`),
+      ]);
+      expect(wrong).toEqual([]);
+
+      // O que se abriu também cabe na largura
+      const wide = await page.locator('body').evaluate((body, w) =>
+        [...body.querySelectorAll('button, input, h2, h3, p')]
+          .filter(el => !el.closest('#mindmap-main-canvas') && el.checkVisibility())
+          .filter(el => el.getBoundingClientRect().left < -0.5 || el.getBoundingClientRect().right > w + 0.5)
+          .map(el => el.getAttribute('aria-label') || el.textContent), width);
+      expect(wide).toEqual([]);
+
+      // O nome fica com espaço para se ler
+      const name = (await page.locator('header input[type=text]').boundingBox())!;
+      expect(name.width).toBeGreaterThan(state === 'com o painel de estilo' || width >= 768 ? 60 : 150);
+    });
+  }
+}
+
+const bar = (page: Page) => page.getByRole('navigation', { name: 'Ações do mapa' });
+
+test.describe('barra inferior', () => {
+  test('só existe abaixo de 768 px, encostada ao fundo do ecrã', async ({ page }) => {
+    await openApp(page, 390, 780);
+    const names = await bar(page).getByRole('button').allTextContents();
+    expect(names).toEqual(['Desfazer', 'Refazer', 'Adicionar', 'Organizar', 'Ajustar']);
+    const box = (await bar(page).boundingBox())!;
+    expect(box.y + box.height).toBe(780);
+    await page.setViewportSize({ width: 768, height: 1024 });
+    await expect(bar(page)).toBeHidden();
+  });
+
+  test('"Adicionar" cria um filho da raiz ou do tópico selecionado', async ({ page }) => {
+    await openApp(page, 390, 780);
+    const readParent = () =>
+      page.evaluate(() => JSON.parse(localStorage.getItem('mind_flow:map:m')!).map.nodes.at(-1).parentId);
+    const add = async () => {
+      await bar(page).getByRole('button', { name: 'Adicionar' }).click();
+      await page.keyboard.press('Escape');
+    };
+    await add();
+    expect(await readParent()).toBe('raiz');
+    await page.keyboard.press('Escape');
+    await page.locator('#node-a').click();
+    await add();
+    expect(await readParent()).toBe('a');
+
+    await bar(page).getByRole('button', { name: 'Desfazer' }).click();
+    await expect(page.locator('.mind-map-node')).toHaveCount(6);
+    await bar(page).getByRole('button', { name: 'Refazer' }).click();
+    await expect(page.locator('.mind-map-node')).toHaveCount(7);
+  });
+});
+
+test('o menu "mais" tem exportar, importar, tipo de linha, zoom e ajuda', async ({ page }) => {
+  await openApp(page, 360, 740);
+  await more(page).click();
+  const menu = page.locator('[data-popover]');
+  for (const name of [/PNG/, /SVG/, /JSON/, 'Importar mapa', 'Curva', 'Reta', 'Grade', 'Ajuda']) {
+    await expect(menu.getByRole('button', { name })).toBeInViewport({ ratio: 1 });
+  }
+
+  await menu.getByRole('button', { name: 'Reta' }).click();
+  await expect(menu.getByRole('button', { name: 'Reta' })).toHaveAttribute('aria-pressed', 'true');
+  const zoom = menu.getByRole('group', { name: 'Zoom' });
+  const before = await zoom.textContent();
+  await zoom.getByRole('button', { name: 'Diminuir zoom' }).click();
+  await expect(zoom).not.toHaveText(before!);
+
+  const choosing = page.waitForEvent('filechooser');
+  await menu.getByRole('button', { name: 'Importar mapa' }).click();
+  await choosing;
+  await expect(menu).toHaveCount(0);
+
+  await more(page).click();
+  await page.keyboard.press('Escape');
+  await expect(menu).toHaveCount(0);
+});
