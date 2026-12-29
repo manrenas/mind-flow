@@ -84,3 +84,42 @@ test('mudar a cor nunca deixa o texto ilegível, e a linha acompanha se tinha a 
   await panel(page).getByRole('button', { name: 'Cor #fef3c7' }).click();
   expect((await readNode(page, 'b')).textColor).toBe('#14181f');
 });
+
+test('"Pintar o ramo todo" é um só passo no Desfazer', async ({ page }) => {
+  const before = await readNodes(page);
+  await openTab(page, 'a');
+  await expect(panel(page).getByRole('switch', { name: 'Pintar o ramo todo' })).toBeChecked();
+  // Arrastar o dedo pela paleta do sistema dá muitas cores seguidas
+  await panel(page).getByLabel('Outra cor').evaluate((input: HTMLInputElement) => {
+    const { set } = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!;
+    for (const color of ['#101010', '#6d28d0', '#6d28d9']) {
+      set!.call(input, color);
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+  const after = await readNodes(page);
+  const get = (id: string) => after.find(n => n.id === id);
+  expect(get('a')).toMatchObject({ color: '#6d28d9', borderColor: '#6d28d9', textColor: '#ffffff', lineColor: '#6d28d9' });
+  // O filho fica claro, com a linha da cor do ramo; espessura, traço e posição não mudam
+  expect(get('neto')).toMatchObject({ color: '#e8ddf9', lineColor: '#6d28d9', lineWidth: 5, lineStyle: 'dotted', x: 420, y: -60 });
+  expect(get('b')).toEqual(before.find(n => n.id === 'b'));
+  expect(get('r')).toEqual(before.find(n => n.id === 'r'));
+  await undo(page).click();
+  expect(await readNodes(page)).toEqual(before);
+  await expect(undo(page)).toBeDisabled();
+});
+
+test('sem "Pintar o ramo todo" só muda o tópico, e a opção só aparece quando há ramo', async ({ page }) => {
+  const before = await readNodes(page);
+  await openTab(page, 'a');
+  await panel(page).getByText('Pintar o ramo todo').click();
+  await panel(page).getByRole('button', { name: 'Cor #1d4ed8' }).click();
+  const after = await readNodes(page);
+  expect(after.filter(n => n.id !== 'a')).toEqual(before.filter(n => n.id !== 'a'));
+  for (const id of ['b', 'r']) {
+    await page.locator(`#node-${id}`).click();
+    await expect(panel(page).getByRole('tablist')).toBeVisible();
+    await expect(panel(page).getByRole('switch')).toHaveCount(0);
+  }
+});

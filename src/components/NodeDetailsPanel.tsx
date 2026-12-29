@@ -3,12 +3,15 @@ import { Bold, Italic } from 'lucide-react';
 import { MindMapNode } from '../types';
 import { textOn } from '../utils/color';
 import { DEFAULT_LINE_COLOR, PALE_COLORS, SOLID_COLORS, TEXT_COLORS } from '../utils/palette';
-import { ColorField, Segmented, Slider, textField } from './controls';
+import { ColorField, Segmented, Slider, Switch, textField } from './controls';
 import Panel from './Panel';
 
 interface NodeDetailsPanelProps {
   node: MindMapNode;
   onUpdateNode: (updated: Partial<MindMapNode>) => void;
+  /** Null when nothing hangs from the topic, or it is the root */
+  withBranch: boolean | null;
+  onChangeWithBranch: (withBranch: boolean) => void;
   onPaint: (color: string) => void;
   /** A slider was released, a colour was chosen or the text was left: what follows is another step */
   onInteractionEnd: () => void;
@@ -60,7 +63,15 @@ const toggle =
 type Tab = 'Cor' | 'Texto' | 'Forma' | 'Linha';
 
 /** Style of a topic: beside the map in a computer, under it in a phone. */
-export default function NodeDetailsPanel({ node, onUpdateNode, onPaint, onInteractionEnd, onClose }: NodeDetailsPanelProps) {
+export default function NodeDetailsPanel({
+  node,
+  withBranch,
+  onChangeWithBranch,
+  onUpdateNode,
+  onPaint,
+  onInteractionEnd,
+  onClose,
+}: NodeDetailsPanelProps) {
   const panelRef = useRef<HTMLElement>(null);
   const onEndRef = useRef(onInteractionEnd);
   onEndRef.current = onInteractionEnd;
@@ -140,6 +151,7 @@ export default function NodeDetailsPanel({ node, onUpdateNode, onPaint, onIntera
             <Swatches label="Cores claras" colors={PALE_COLORS} value={node.color} onChange={onPaint} />
             <div className="px-2">
               <ColorField label="Outra cor" value={node.color} onChange={onPaint} />
+              {withBranch !== null && <Switch label="Pintar o ramo todo" isOn={withBranch} onChange={onChangeWithBranch} />}
             </div>
           </>
         )}

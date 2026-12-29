@@ -65,6 +65,7 @@ export default function App() {
   const rootRef = useRef<HTMLDivElement>(null);
 
   // Modals & panels
+  const [withBranch, setWithBranch] = useState(true);
   const [openPanel, setOpenPanel] = useState<PanelName | null>(null);
   const [isEditingTextModalOpen, setIsEditingTextModalOpen] = useState(false);
   const [editingNodeId, setEditingNodeId] = useState<string | null>(null);
@@ -126,6 +127,8 @@ export default function App() {
 
   const selectedNode = activeMap?.nodes.find(n => n.id === selectedNodeId);
   const isStyling = openPanel === 'style' && selectedNode !== undefined;
+  /** The root is not a branch: painting all the map at once is not what is expected */
+  const hasBranch = !!selectedNode?.parentId && activeMap.nodes.some(n => n.parentId === selectedNode.id);
   /** The panel that is really on screen */
   const visiblePanel = openPanel === 'style' && !isStyling ? null : openPanel;
 
@@ -362,7 +365,9 @@ export default function App() {
       {isStyling && (
         <NodeDetailsPanel
           node={selectedNode}
-          onPaint={color => paintNode(selectedNode.id, color, false)}
+          withBranch={hasBranch ? withBranch : null}
+          onChangeWithBranch={setWithBranch}
+          onPaint={color => paintNode(selectedNode.id, color, hasBranch && withBranch)}
           onUpdateNode={updatedProps => updateNodeProperties(selectedNode.id, updatedProps)}
           onInteractionEnd={endInteraction}
           onClose={closePanel}
