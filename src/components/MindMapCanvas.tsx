@@ -12,6 +12,8 @@ interface MindMapCanvasProps {
   getScreen: () => Screen;
   onSelectNode: (nodeId: string | null) => void;
   onUpdateNodePosition: (nodeId: string, x: number, y: number) => void;
+  /** The moves until here were a single drag */
+  onDragEnd: () => void;
   onAddChildNode: (parentId: string) => void;
   onDeleteNode: (nodeId: string) => void;
   onStartEditing: (nodeId: string) => void;
@@ -53,6 +55,7 @@ export default function MindMapCanvas({
   getScreen,
   onSelectNode,
   onUpdateNodePosition,
+  onDragEnd,
   onAddChildNode,
   onDeleteNode,
   onStartEditing,
@@ -180,6 +183,7 @@ export default function MindMapCanvas({
     if (!active || active.pointerId !== e.pointerId) return;
 
     pointerRef.current = null;
+    onDragEnd();
     setIsPanning(false);
     setIsDraggingNode(false);
 
@@ -206,6 +210,7 @@ export default function MindMapCanvas({
     pinchRef.current = readPinch(e.touches);
     // The first finger had started to move the map or a topic
     pointerRef.current = null;
+    onDragEnd();
     setIsPanning(false);
     setIsDraggingNode(false);
   };

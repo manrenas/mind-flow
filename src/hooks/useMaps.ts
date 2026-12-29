@@ -27,7 +27,7 @@ import {
   describeReadOnly,
 } from '../utils/messages';
 import { hasLegacyChanges, importLegacyChanges, isMigrated, LEGACY_KEY, migrate, withLock } from '../utils/migration';
-import { HistorySnapshot, useHistory } from './useHistory';
+import { useHistory } from './useHistory';
 import type { Notice } from './useNotices';
 import { useSaving } from './useSaving';
 
@@ -137,7 +137,6 @@ export function useMaps({ notify, dismiss }: MapsOptions) {
 
     replaceMaps(loaded.maps);
     openMap(firstId);
-    history.reset({ activeId: firstId, maps: loaded.maps });
     if (!isPersistent) notify(describeBlockedStorage());
     if (loaded.newer > 0) notify(describeNewerMaps(loaded.newer));
     reportDamage(damaged);
@@ -163,8 +162,7 @@ export function useMaps({ notify, dismiss }: MapsOptions) {
           const next = mapsRef.current.map(m => changes.maps.find(c => c.id === m.id) ?? m);
           next.push(...changes.maps.filter(c => !next.includes(c)));
           replaceMaps(next);
-          // An older snapshot does not have these maps: undoing to it would delete them
-          history.reset({ activeId: activeMapIdRef.current, maps: next });
+          changes.maps.forEach(m => history.forget(m.id));
           notify(describeLegacyChanges(changes.maps));
         }
         reportDamage(changes.damaged);
@@ -206,19 +204,6 @@ export function useMaps({ notify, dismiss }: MapsOptions) {
     if (removed.length > 0) flush();
   };
 
-  const applySnapshot = (snapshot: HistorySnapshot | null) => {
-    if (!snapshot) return false;
-    const prev = mapsRef.current;
-    replaceMaps(snapshot.maps);
-    openMap(snapshot.activeId);
-    persist(prev, snapshot.maps);
-    return true;
-  };
-
-  // Both return false when there is nothing to undo or redo
-  const undo = () => applySnapshot(history.undo());
-  const redo = () => applySnapshot(history.redo());
-
   /** A map whose original could not be kept cannot be changed: saving it would destroy it. */
   const canEdit = (mapId: string) => {
     if (!readOnlyRef.current.has(mapId)) return true;
@@ -226,15 +211,30 @@ export function useMaps({ notify, dismiss }: MapsOptions) {
     return false;
   };
 
-  const updateMapsState = (updater: (prev: MindMap[]) => MindMap[], recordSnapshot = true) => {
+  /** Every change to the maps. `interaction` joins the steps of a drag or a slider: see useHistory. */
+  const updateMapsState = (updater: (prev: MindMap[]) => MindMap[], interaction?: string) => {
     const prev = mapsRef.current;
     const updated = updater(prev).map(m => {
       const old = prev.find(p => p.id === m.id);
-      return old && old !== m && !canEdit(m.id) ? old : m;
+      if (!old || old === m) return m;
+      if (!canEdit(m.id)) return old;
+      if (old.nodes !== m.nodes || old.lineType !== m.lineType) history.record(m.id, old, m, interaction);
+      return m;
     });
     replaceMaps(updated);
     persist(prev, updated);
-    if (recordSnapshot) history.record({ activeId: activeMapIdRef.current, maps: updated });
+  };
+
+  /** Undo or redo in the open map. Returns false when there is nothing to do. */
+  const moveInHistory = (by: 1 | -1) => {
+    const mapId = activeMapIdRef.current;
+    const content = history.move(mapId, by);
+    if (!content) return false;
+    const prev = mapsRef.current;
+    const next = prev.map(m => (m.id === mapId ? { ...m, ...content, updatedAt: new Date().toISOString() } : m));
+    replaceMaps(next);
+    persist(prev, next);
+    return true;
   };
 
   // Create a new empty mind map
@@ -307,8 +307,7 @@ export function useMaps({ notify, dismiss }: MapsOptions) {
   const renameActiveMap = (newName: string) => {
     if (!newName.trim()) return;
     updateMapsState(prev => 
-      prev.map(m => m.id === activeMapId ? { ...m, name: newName, updatedAt: new Date().toISOString() } : m),
-      false // don't record minor title edits as independent history steps
+      prev.map(m => m.id === activeMapId ? { ...m, name: newName, updatedAt: new Date().toISOString() } : m)
     );
   };
 
@@ -320,17 +319,22 @@ export function useMaps({ notify, dismiss }: MapsOptions) {
         updatedAt: new Date().toISOString(),
         nodes: m.nodes.map(n => n.id === nodeId ? { ...n, x: Math.round(x), y: Math.round(y) } : n)
       } : m),
-      false // we'll capture history snapshots on drag start/end to avoid cluttering undo list
+      `drag:${nodeId}`
     );
   };
 
   const updateNodeProperties = (nodeId: string, updatedProps: Partial<MindMapNode>) => {
+    const node = activeMap?.nodes.find(n => n.id === nodeId);
+    const keys = Object.keys(updatedProps) as (keyof MindMapNode)[];
+    if (!node || keys.every(key => node[key] === updatedProps[key])) return;
+
     updateMapsState(prev => 
       prev.map(m => m.id === activeMapId ? {
         ...m,
         updatedAt: new Date().toISOString(),
         nodes: editTopic(m.nodes, nodeId, updatedProps)
-      } : m)
+      } : m),
+      `${nodeId}:${keys}`
     );
   };
 
@@ -478,10 +482,11 @@ export function useMaps({ notify, dismiss }: MapsOptions) {
     isPersistent,
     saveState,
     originals,
-    canUndo: history.canUndo,
-    canRedo: history.canRedo,
-    undo,
-    redo,
+    canUndo: history.canMove(activeMapId, -1),
+    canRedo: history.canMove(activeMapId, 1),
+    undo: () => moveInHistory(-1),
+    redo: () => moveInHistory(1),
+    endInteraction: history.endInteraction,
     selectMap: openMap,
     createMap,
     duplicateMap,

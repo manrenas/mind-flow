@@ -36,6 +36,7 @@ export default function App() {
     canRedo,
     undo,
     redo,
+    endInteraction,
     selectMap,
     createMap,
     duplicateMap,
@@ -179,6 +180,7 @@ export default function App() {
 
   const handleSaveNodeText = () => {
     if (!editingNodeText.trim()) return closeTextEditor();
+    endInteraction();
     if (editingNodeId === newNodeId) confirmNewNode(editingNodeText);
     else if (editingNodeId) updateNodeProperties(editingNodeId, { text: editingNodeText });
     setIsEditingTextModalOpen(false);
@@ -348,6 +350,7 @@ export default function App() {
                 }
               }}
               onUpdateNodePosition={updateNodePosition}
+              onDragEnd={endInteraction}
               onAddChildNode={handleAddChildNode}
               onDeleteNode={handleDeleteNode}
               onStartEditing={handleStartEditingText}
@@ -394,6 +397,7 @@ export default function App() {
         <NodeDetailsPanel
           node={selectedNode}
           onUpdateNode={updatedProps => updateNodeProperties(selectedNode.id, updatedProps)}
+          onInteractionEnd={endInteraction}
           onClose={clearSelection}
         />
       )}

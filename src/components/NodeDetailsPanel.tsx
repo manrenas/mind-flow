@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import { Bold, Italic, Palette, X } from 'lucide-react';
 import { MindMapNode } from '../types';
 import { COLOR_PALETTE } from '../utils/defaultData';
@@ -6,6 +6,8 @@ import { COLOR_PALETTE } from '../utils/defaultData';
 interface NodeDetailsPanelProps {
   node: MindMapNode;
   onUpdateNode: (updated: Partial<MindMapNode>) => void;
+  /** A slider was released, a colour was chosen or the text was left: what follows is another step */
+  onInteractionEnd: () => void;
   onClose: () => void;
 }
 
@@ -80,11 +82,46 @@ function Slider({ label, value, min, max, onChange }: SliderProps) {
 }
 
 /** Style of a topic: beside the map in a computer, under it in a phone. It never covers the map. */
-export default function NodeDetailsPanel({ node, onUpdateNode, onClose }: NodeDetailsPanelProps) {
+export default function NodeDetailsPanel({ node, onUpdateNode, onInteractionEnd, onClose }: NodeDetailsPanelProps) {
+  const panelRef = useRef<HTMLElement>(null);
+  const onEndRef = useRef(onInteractionEnd);
+  onEndRef.current = onInteractionEnd;
+
+  useEffect(() => {
+    const panel = panelRef.current!;
+    const isSlider = (e: Event) => (e.target as HTMLInputElement).type === 'range';
+    let isKeyHeld = false; // in a slider, a key that is held down changes it many times
+    const handleKeyDown = (e: Event) => {
+      if (isSlider(e)) isKeyHeld = true;
+    };
+    const handleKeyUp = (e: Event) => {
+      if (isSlider(e)) handleEnd();
+    };
+    // The browser's own `change`: React calls that to what is really `input`
+    const handleChange = () => {
+      if (!isKeyHeld) handleEnd();
+    };
+    const handleEnd = () => {
+      isKeyHeld = false;
+      onEndRef.current();
+    };
+    panel.addEventListener('keydown', handleKeyDown);
+    panel.addEventListener('keyup', handleKeyUp);
+    panel.addEventListener('change', handleChange);
+    panel.addEventListener('focusout', handleEnd);
+    return () => {
+      panel.removeEventListener('keydown', handleKeyDown);
+      panel.removeEventListener('keyup', handleKeyUp);
+      panel.removeEventListener('change', handleChange);
+      panel.removeEventListener('focusout', handleEnd);
+    };
+  }, []);
+
   const isRoot = node.parentId === null;
 
   return (
     <aside
+      ref={panelRef}
       aria-label="Estilo do tópico"
       className="shrink-0 z-40 h-[50dvh] desk:h-full desk:w-80 lying:h-full lying:w-80 flex flex-col bg-white text-slate-800 border-t desk:border-t-0 desk:border-l lying:border-t-0 lying:border-l border-slate-200 shadow-xl animate-fade-in"
     >
