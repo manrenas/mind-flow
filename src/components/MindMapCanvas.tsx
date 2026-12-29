@@ -2,6 +2,7 @@ import React, { useRef, useState, useEffect } from 'react';
 import { MindMapNode, ViewportState } from '../types';
 import { getConnectorPath } from '../utils/connector';
 import { FONT_FAMILY, measureTopic } from '../utils/measure';
+import { DEFAULT_LINE_COLOR } from '../utils/palette';
 import { Screen, zoomAt } from '../utils/viewport';
 import TopicMenu from './TopicMenu';
 
@@ -236,7 +237,7 @@ export default function MindMapCanvas({
   return (
     <div
       ref={containerRef}
-      className={`relative w-full h-full overflow-hidden select-none touch-none bg-[#fafafa] grid-bg-dots ${
+      className={`relative w-full h-full overflow-hidden select-none touch-none stage ${
         isPanning || isDraggingNode ? 'cursor-grabbing' : 'cursor-grab'
       }`}
       onPointerDown={handleCanvasPointerDown}
@@ -271,7 +272,7 @@ export default function MindMapCanvas({
                 key={`line-${node.id}`}
                 d={getConnectorPath(parent, node, lineType)}
                 fill="none"
-                stroke={node.lineColor || '#94a3b8'}
+                stroke={node.lineColor || DEFAULT_LINE_COLOR}
                 strokeWidth={node.lineWidth || 2}
                 strokeDasharray={
                   node.lineStyle === 'dashed'
@@ -308,7 +309,7 @@ export default function MindMapCanvas({
                 }}
                 className={`
                   shadow-md text-center select-none cursor-pointer flex flex-col justify-center items-center relative
-                  ${isSelected ? 'scale-105 selected-node-pulse border-blue-500' : 'hover:shadow-lg'}
+                  ${isSelected ? 'outline-3 outline-offset-4 outline-accent' : 'hover:shadow-lg'}
                 `}
                 style={{
                   width: size.width,
@@ -320,7 +321,7 @@ export default function MindMapCanvas({
                   lineHeight: `${size.lineHeight}px`,
                   backgroundColor: node.color,
                   color: node.textColor,
-                  borderColor: isSelected ? '#3B82F6' : node.borderColor,
+                  borderColor: node.borderColor,
                   fontSize: `${node.fontSize}px`,
                   fontWeight: node.isBold ? '700' : '400',
                   fontStyle: node.isItalic ? 'italic' : 'normal',

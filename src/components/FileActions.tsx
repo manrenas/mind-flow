@@ -20,9 +20,9 @@ export default function FileActions({ map, onImport, onExportError, onDone }: Fi
     downloadMap(map);
 
   const exports = [
-    { label: 'Exportar imagem (PNG)', dot: 'bg-emerald-500', onClick: () => exportToPNG(map).catch(onExportError) },
-    { label: 'Exportar vetor (SVG)', dot: 'bg-blue-500', onClick: () => exportToSVG(map) },
-    { label: 'Exportar cópia (JSON)', dot: 'bg-purple-500', onClick: exportJSON },
+    { label: 'Exportar imagem (PNG)', dot: 'bg-accent', onClick: () => exportToPNG(map).catch(onExportError) },
+    { label: 'Exportar vetor (SVG)', dot: 'bg-accent', onClick: () => exportToSVG(map) },
+    { label: 'Exportar cópia (JSON)', dot: 'bg-accent', onClick: exportJSON },
   ];
 
   return (
@@ -35,7 +35,7 @@ export default function FileActions({ map, onImport, onExportError, onDone }: Fi
             onClick();
             onDone();
           }}
-          className={`${itemStyle} text-slate-700 hover:bg-slate-50`}
+          className={`${itemStyle} text-ink hover:bg-soft`}
         >
           <span className={`w-2 h-2 mx-1 rounded-full ${dot}`} />
           {label}
@@ -47,7 +47,7 @@ export default function FileActions({ map, onImport, onExportError, onDone }: Fi
           onImport();
           onDone();
         }}
-        className={`${itemStyle} text-indigo-700 hover:bg-indigo-50`}
+        className={`${itemStyle} text-ink hover:bg-soft`}
       >
         <Upload size={16} />
         Importar mapa

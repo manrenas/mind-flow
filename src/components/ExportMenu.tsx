@@ -17,7 +17,7 @@ export default function ExportMenu({ isOpen, onToggle, onClose, ...actions }: Ex
         aria-label="Exportar"
         aria-expanded={isOpen}
         title="Exportar ou importar"
-        className="h-9 min-w-9 any-pointer-coarse:min-w-11 px-2.5 bg-slate-800 hover:bg-slate-900 text-white rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer shadow-sm"
+        className="h-9 min-w-9 any-pointer-coarse:min-w-11 px-2.5 bg-accent hover:bg-accent text-on-accent rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer shadow-sm"
       >
         <Download size={16} />
         <span className="hidden @2xl:inline">Exportar</span>
@@ -26,7 +26,7 @@ export default function ExportMenu({ isOpen, onToggle, onClose, ...actions }: Ex
       {isOpen && (
         <div data-popover>
           <div className="fixed inset-0 z-40" onClick={onClose} />
-          <div className="absolute right-0 mt-2 w-60 bg-white border border-slate-200 rounded-xl shadow-xl py-1.5 z-50 animate-scale-up">
+          <div className="absolute right-0 mt-2 w-60 bg-pane border border-line rounded-xl shadow-xl py-1.5 z-50 animate-scale-up">
             <FileActions {...actions} onDone={onClose} />
           </div>
         </div>

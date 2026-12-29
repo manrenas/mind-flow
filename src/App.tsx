@@ -276,14 +276,14 @@ export default function App() {
   };
 
   return (
-    <div className="flex phone:flex-col lying:flex-row w-full h-dvh pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] overflow-hidden bg-slate-50 relative antialiased">
+    <div className="flex phone:flex-col lying:flex-row w-full h-dvh pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] overflow-hidden bg-soft relative antialiased">
       
       {/* 1. SIDEBAR: LIBRARY MANAGER (Left drawer) */}
       {isLeftSidebarOpen && (
         <div className="absolute inset-0 z-[100] desk:lg:relative desk:lg:inset-auto desk:lg:w-80 desk:lg:h-full shrink-0 animate-fade-in flex">
           {/* Below 1024 px it opens over the map: beside it, the top bar would have no room */}
           <div 
-            className="absolute inset-0 bg-black/50 desk:lg:hidden" 
+            className="absolute inset-0 bg-scrim desk:lg:hidden" 
             onClick={() => setIsLeftSidebarOpen(false)}
           />
           <div className="relative w-4/5 max-w-sm h-full desk:lg:w-full desk:lg:max-w-none">
@@ -377,8 +377,8 @@ export default function App() {
 
           {/* Active node property Quick Editor drawer overlay (on select) */}
           {!selectedNodeId && (
-            <div className="absolute right-4 bottom-4 pointer-events-auto z-10 animate-fade-in hidden desk:flex items-center gap-2 bg-slate-900 text-slate-100 px-4 py-3 rounded-2xl shadow-xl border border-slate-800">
-              <Sparkles size={16} className="text-amber-400 animate-pulse" />
+            <div className="absolute right-4 bottom-4 pointer-events-auto z-10 animate-fade-in hidden desk:flex items-center gap-2 bg-accent text-ink px-4 py-3 rounded-2xl shadow-xl border border-line">
+              <Sparkles size={16} className="text-ink animate-pulse" />
               <p className="text-xs font-semibold">
                 Dica: faz duplo clique num tópico para editar o texto.
               </p>

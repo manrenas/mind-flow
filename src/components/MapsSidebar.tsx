@@ -56,16 +56,16 @@ export default function MapsSidebar({
   };
 
   return (
-    <div className="flex flex-col h-full pl-[env(safe-area-inset-left)] bg-slate-900 text-slate-100 shadow-2xl border-r border-slate-800">
+    <div className="flex flex-col h-full pl-[env(safe-area-inset-left)] bg-pane text-ink shadow-2xl border-r border-line">
       {/* Header */}
-      <div className="p-5 lying:py-2 border-b border-slate-800 flex items-center justify-between">
+      <div className="p-5 lying:py-2 border-b border-line flex items-center justify-between">
         <div className="flex items-center gap-2.5">
-          <div className="p-2 bg-indigo-600 rounded-xl text-white">
+          <div className="p-2 bg-accent rounded-xl text-on-accent">
             <Folder size={20} />
           </div>
           <div>
             <h2 className="font-bold text-base leading-tight">Mind Flow</h2>
-            <span className="text-xs text-slate-400">Os meus mapas</span>
+            <span className="text-xs text-muted">Os meus mapas</span>
           </div>
         </div>
         <button
@@ -73,7 +73,7 @@ export default function MapsSidebar({
           onClick={onClose}
           aria-label="Fechar"
           title="Fechar"
-          className="size-9 flex items-center justify-center text-slate-400 hover:text-white rounded-full hover:bg-slate-800 transition-colors cursor-pointer"
+          className="size-9 flex items-center justify-center text-muted hover:text-on-accent rounded-full hover:bg-accent transition-colors cursor-pointer"
         >
           <X size={18} />
         </button>
@@ -86,7 +86,7 @@ export default function MapsSidebar({
             onCreateNewMap();
             onClose();
           }}
-          className="w-full py-3 px-4 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-sm font-semibold flex items-center justify-center gap-2 shadow-lg shadow-indigo-600/20 active:scale-95 transition-all cursor-pointer"
+          className="w-full py-3 px-4 bg-accent hover:bg-accent text-on-accent rounded-xl text-sm font-semibold flex items-center justify-center gap-2 shadow-lg  active:scale-95 transition-all cursor-pointer"
         >
           <Plus size={18} />
           Criar novo mapa
@@ -96,14 +96,14 @@ export default function MapsSidebar({
       {/* Search Input */}
       <div className="px-4 mb-2">
         <div className="relative">
-          <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+          <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
           <input
             type="text"
             placeholder="Procurar mapas..."
             aria-label="Procurar mapas"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full pl-10 pr-4 py-2 bg-slate-800 border border-slate-700/50 rounded-xl text-sm focus:outline-none focus:border-indigo-500 text-slate-200 placeholder-slate-500 transition-colors"
+            className="w-full pl-10 pr-4 py-2 bg-field border border-line rounded-xl text-sm focus:outline-none focus:border-accent text-ink placeholder-muted transition-colors"
           />
         </div>
       </div>
@@ -111,7 +111,7 @@ export default function MapsSidebar({
       {/* Maps List */}
       <div className="flex-1 overflow-y-auto px-2 py-3 space-y-1 touch-pan-y">
         {filteredMaps.length === 0 ? (
-          <div className="text-center py-8 text-slate-500 text-sm">
+          <div className="text-center py-8 text-muted text-sm">
             Não há mapas com esse nome
           </div>
         ) : (
@@ -123,8 +123,8 @@ export default function MapsSidebar({
                 className={`
                   group rounded-xl p-3 flex flex-col gap-2 transition-all cursor-pointer active:scale-[0.99]
                   ${isActive 
-                    ? 'bg-slate-800 border border-indigo-500 text-white' 
-                    : 'hover:bg-slate-800/40 text-slate-300 hover:text-slate-100 border border-transparent'
+                    ? 'bg-soft border border-accent text-ink' 
+                    : 'hover:bg-accent text-ink hover:text-ink border border-transparent'
                   }
                 `}
                 onClick={() => {
@@ -134,15 +134,15 @@ export default function MapsSidebar({
               >
                 <div className="flex justify-between items-start gap-2">
                   <div className="flex items-start gap-2.5 min-w-0">
-                    <Map size={18} className={`mt-0.5 shrink-0 ${isActive ? 'text-indigo-400' : 'text-slate-400'}`} />
+                    <Map size={18} className={`mt-0.5 shrink-0 ${isActive ? 'text-ink' : 'text-muted'}`} />
                     <span className="font-semibold text-sm leading-tight truncate">
                       {map.name}
                     </span>
                   </div>
                 </div>
 
-                <div className="flex items-center justify-between pt-1 border-t border-slate-800/30 gap-2">
-                  <div className="flex items-center gap-1 text-xs text-slate-400 min-w-0">
+                <div className="flex items-center justify-between pt-1 border-t border-line gap-2">
+                  <div className="flex items-center gap-1 text-xs text-muted min-w-0">
                     <Calendar size={12} className="shrink-0" />
                     <span className="truncate">{formatDate(map.updatedAt)}</span>
                   </div>
@@ -154,7 +154,7 @@ export default function MapsSidebar({
                         onDuplicateMap(map.id);
                       }}
                       aria-label={`Duplicar ${map.name}`}
-                      className="size-8 flex items-center justify-center cursor-pointer text-slate-400 hover:text-indigo-400 hover:bg-slate-700/50 rounded transition-colors"
+                      className="size-8 flex items-center justify-center cursor-pointer text-muted hover:text-ink hover:bg-accent rounded transition-colors"
                       title="Duplicar mapa"
                     >
                       <Copy size={16} />
@@ -166,7 +166,7 @@ export default function MapsSidebar({
                           onDeleteMap(map.id);
                         }}
                         aria-label={`Eliminar ${map.name}`}
-                        className="size-8 flex items-center justify-center cursor-pointer text-slate-400 hover:text-rose-500 hover:bg-slate-700/50 rounded transition-colors"
+                        className="size-8 flex items-center justify-center cursor-pointer text-muted hover:text-ink hover:bg-accent rounded transition-colors"
                         title="Eliminar mapa"
                       >
                         <Trash size={16} />
@@ -183,22 +183,22 @@ export default function MapsSidebar({
 
         {originals.length > 0 && (
           <section className="pt-4 px-3" aria-label="Originais guardados">
-            <h3 className="text-xs font-semibold text-slate-300">Originais guardados</h3>
-            <p className="text-xs text-slate-400 mt-0.5 mb-2">
+            <h3 className="text-xs font-semibold text-ink">Originais guardados</h3>
+            <p className="text-xs text-muted mt-0.5 mb-2">
               Cópias dos mapas que estavam estragados, tal como estavam.
             </p>
             <ul className="space-y-2">
               {originals.map((original, i) => (
-                <li key={i} className="rounded-xl bg-slate-800/50 p-3">
+                <li key={i} className="rounded-xl bg-accent p-3">
                   <p className="text-sm font-semibold leading-tight truncate">{original.name}</p>
-                  <p className="text-xs text-slate-400 mt-0.5">
+                  <p className="text-xs text-muted mt-0.5">
                     {original.createdAt && `${formatDate(original.createdAt)} · `}
                     {original.problems.join('; ')}
                   </p>
                   <button
                     onClick={() => downloadOriginal(original)}
                     aria-label={`Descarregar original de ${original.name}`}
-                    className="mt-1 -ml-2 px-2 min-h-8 any-pointer-coarse:min-h-11 flex items-center gap-1.5 rounded-lg text-xs font-semibold text-indigo-300 hover:bg-slate-700/50 cursor-pointer"
+                    className="mt-1 -ml-2 px-2 min-h-8 any-pointer-coarse:min-h-11 flex items-center gap-1.5 rounded-lg text-xs font-semibold text-ink hover:bg-accent cursor-pointer"
                   >
                     <Download size={13} />
                     Descarregar original
@@ -211,12 +211,12 @@ export default function MapsSidebar({
       </div>
 
       {/* Footer Info */}
-      <div className="lying:hidden p-4 border-t border-slate-800 bg-slate-950/40 text-center space-y-1">
-        <span className="text-xs text-slate-500 font-medium tracking-wider uppercase block">
+      <div className="lying:hidden p-4 border-t border-line bg-soft text-center space-y-1">
+        <span className="text-xs text-muted font-medium tracking-wider uppercase block">
           Mind Flow v1.0.2
         </span>
-        <span className="text-xs text-slate-400 block">
-          Desenvolvido por <span className="text-slate-300 font-semibold">Renato Rocha</span>
+        <span className="text-xs text-muted block">
+          Desenvolvido por <span className="text-ink font-semibold">Renato Rocha</span>
         </span>
       </div>
     </div>

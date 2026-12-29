@@ -48,12 +48,12 @@ export default function TopicMenu({ topic, isHiddenInPhone, viewport, getScreen,
   }, []);
 
   const actions = [
-    { label: 'Adicionar tópico', Icon: Plus, onClick: onAddChild, colors: 'bg-indigo-50 hover:bg-indigo-100 text-indigo-600' },
-    { label: 'Editar texto', Icon: Edit3, onClick: onEdit, colors: 'bg-amber-50 hover:bg-amber-100 text-amber-600' },
-    { label: 'Estilo do tópico', Icon: Palette, onClick: onOpenStyle, colors: 'bg-violet-50 hover:bg-violet-100 text-violet-600' },
+    { label: 'Adicionar tópico', Icon: Plus, onClick: onAddChild, colors: 'bg-soft hover:bg-soft text-ink' },
+    { label: 'Editar texto', Icon: Edit3, onClick: onEdit, colors: 'bg-soft hover:bg-soft text-ink' },
+    { label: 'Estilo do tópico', Icon: Palette, onClick: onOpenStyle, colors: 'bg-soft hover:bg-soft text-ink' },
   ];
   if (topic.parentId !== null) {
-    actions.push({ label: 'Eliminar tópico', Icon: Trash, onClick: onDelete, colors: 'bg-rose-50 hover:bg-rose-100 text-rose-600' });
+    actions.push({ label: 'Eliminar tópico', Icon: Trash, onClick: onDelete, colors: 'bg-soft hover:bg-soft text-ink' });
   }
 
   // The canvas must not take a press on the menu as the start of a drag
@@ -62,7 +62,7 @@ export default function TopicMenu({ topic, isHiddenInPhone, viewport, getScreen,
   return (
     <div
       ref={menuRef}
-      className={`node-action-menu absolute z-20 flex items-center bg-white border border-slate-200 shadow-xl rounded-full px-2 py-1.5 gap-1.5 ${
+      className={`node-action-menu absolute z-20 flex items-center bg-pane border border-line shadow-xl rounded-full px-2 py-1.5 gap-1.5 ${
         isHiddenInPhone ? 'phone:hidden' : ''
       }`}
       onPointerDown={stopPointer}

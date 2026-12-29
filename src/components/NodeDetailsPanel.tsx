@@ -2,6 +2,7 @@ import React, { useEffect, useRef } from 'react';
 import { Bold, Italic, Palette, X } from 'lucide-react';
 import { MindMapNode } from '../types';
 import { COLOR_PALETTE } from '../utils/defaultData';
+import { DEFAULT_LINE_COLOR, TEXT_COLORS } from '../utils/palette';
 
 interface NodeDetailsPanelProps {
   node: MindMapNode;
@@ -20,11 +21,6 @@ const SHAPES: { id: MindMapNode['shape']; label: string; preview: string }[] = [
   { id: 'cloud', label: 'Nuvem', preview: 'w-7 h-4.5 rounded-lg border-2 border-dashed' },
 ];
 
-const TEXT_COLORS = [
-  { color: '#FFFFFF', label: 'Branco' },
-  { color: '#1E293B', label: 'Escuro' },
-];
-
 const LINE_STYLES = [
   { id: 'solid', label: 'Contínuo' },
   { id: 'dashed', label: 'Tracejado' },
@@ -33,13 +29,13 @@ const LINE_STYLES = [
 
 const choice = (isActive: boolean) =>
   `h-9 px-3 border rounded-lg text-xs font-medium transition-colors cursor-pointer ${
-    isActive ? 'bg-indigo-50 border-indigo-400 text-indigo-800' : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
+    isActive ? 'bg-soft border-accent text-ink' : 'bg-pane border-line text-ink hover:bg-soft'
   }`;
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <div role="group" aria-label={title} className="space-y-2">
-      <h3 className="text-xs font-semibold text-slate-500">{title}</h3>
+      <h3 className="text-xs font-semibold text-muted">{title}</h3>
       {children}
     </div>
   );
@@ -47,7 +43,7 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 
 function ColorField({ label, value, onChange }: { label: string; value: string; onChange: (color: string) => void }) {
   return (
-    <label className="flex items-center gap-3 text-xs font-medium text-slate-700 cursor-pointer">
+    <label className="flex items-center gap-3 text-xs font-medium text-ink cursor-pointer">
       <input type="color" value={value} onChange={e => onChange(e.target.value)} className="w-9 h-9 rounded-md cursor-pointer" />
       {label}
     </label>
@@ -64,10 +60,10 @@ interface SliderProps {
 
 function Slider({ label, value, min, max, onChange }: SliderProps) {
   return (
-    <label className="block text-xs font-medium text-slate-600">
+    <label className="block text-xs font-medium text-ink">
       <span className="flex justify-between">
         {label}
-        <span className="font-semibold text-indigo-700 tabular-nums">{value} px</span>
+        <span className="font-semibold text-ink tabular-nums">{value} px</span>
       </span>
       <input
         type="range"
@@ -75,7 +71,7 @@ function Slider({ label, value, min, max, onChange }: SliderProps) {
         max={max}
         value={value}
         onChange={e => onChange(parseInt(e.target.value))}
-        className="block w-full cursor-pointer accent-indigo-600"
+        className="block w-full cursor-pointer accent-accent"
       />
     </label>
   );
@@ -123,17 +119,17 @@ export default function NodeDetailsPanel({ node, onUpdateNode, onInteractionEnd,
     <aside
       ref={panelRef}
       aria-label="Estilo do tópico"
-      className="shrink-0 z-40 h-[50dvh] desk:h-full desk:w-80 lying:h-full lying:w-80 flex flex-col bg-white text-slate-800 border-t desk:border-t-0 desk:border-l lying:border-t-0 lying:border-l border-slate-200 shadow-xl animate-fade-in"
+      className="shrink-0 z-40 h-[50dvh] desk:h-full desk:w-80 lying:h-full lying:w-80 flex flex-col bg-pane text-ink border-t desk:border-t-0 desk:border-l lying:border-t-0 lying:border-l border-line shadow-xl animate-fade-in"
     >
-      <div className="shrink-0 flex items-center gap-2 pl-4 pr-1.5 py-1 desk:py-2.5 border-b border-slate-200">
-        <Palette size={18} className="text-indigo-600 shrink-0" />
+      <div className="shrink-0 flex items-center gap-2 pl-4 pr-1.5 py-1 desk:py-2.5 border-b border-line">
+        <Palette size={18} className="text-ink shrink-0" />
         <h2 className="flex-1 font-semibold text-sm truncate">Estilo do tópico</h2>
         <button
           type="button"
           onClick={onClose}
           aria-label="Fechar"
           title="Fechar"
-          className="size-9 flex items-center justify-center rounded-full text-slate-500 hover:bg-slate-100 cursor-pointer"
+          className="size-9 flex items-center justify-center rounded-full text-muted hover:bg-soft cursor-pointer"
         >
           <X size={18} />
         </button>
@@ -145,7 +141,7 @@ export default function NodeDetailsPanel({ node, onUpdateNode, onInteractionEnd,
             type="text"
             value={node.text}
             onChange={e => onUpdateNode({ text: e.target.value })}
-            className="w-full px-3 py-2 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-slate-50 font-medium text-sm"
+            className="w-full px-3 py-2 border border-line rounded-lg focus:outline-none focus:ring-2 focus:ring-accent bg-soft font-medium text-sm"
             placeholder="Escreve o texto..."
             aria-label="Texto do tópico"
           />
@@ -204,7 +200,7 @@ export default function NodeDetailsPanel({ node, onUpdateNode, onInteractionEnd,
                   className="h-11 flex items-center justify-center rounded-full cursor-pointer"
                 >
                   <span
-                    className={`size-8 rounded-full border border-black/15 ${isActive ? 'ring-2 ring-indigo-600 ring-offset-2' : ''}`}
+                    className={`size-8 rounded-full border border-line ${isActive ? 'ring-2 ring-accent ring-offset-2' : ''}`}
                     style={{ backgroundColor: color }}
                   />
                 </button>
@@ -234,7 +230,7 @@ export default function NodeDetailsPanel({ node, onUpdateNode, onInteractionEnd,
         {/* The root has no line to a parent */}
         {!isRoot && (
           <Section title="Linha até ao tópico anterior">
-            <ColorField label="Cor da linha" value={node.lineColor || '#94a3b8'} onChange={lineColor => onUpdateNode({ lineColor })} />
+            <ColorField label="Cor da linha" value={node.lineColor || DEFAULT_LINE_COLOR} onChange={lineColor => onUpdateNode({ lineColor })} />
             <Slider label="Espessura" value={node.lineWidth || 2} min={1} max={8} onChange={lineWidth => onUpdateNode({ lineWidth })} />
             <div className="flex gap-1.5">
               {LINE_STYLES.map(({ id, label }) => (

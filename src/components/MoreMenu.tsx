@@ -31,7 +31,7 @@ export default function MoreMenu({
         aria-label="Mais opções"
         aria-expanded={isOpen}
         title="Mais opções"
-        className="size-11 flex items-center justify-center rounded-xl text-slate-600 hover:bg-slate-100 cursor-pointer"
+        className="size-11 flex items-center justify-center rounded-xl text-ink hover:bg-soft cursor-pointer"
       >
         <Ellipsis size={20} />
       </button>
@@ -39,18 +39,18 @@ export default function MoreMenu({
       {isOpen && (
         <div data-popover>
           <div className="fixed inset-0 z-40" onClick={onClose} />
-          <div className="absolute right-0 mt-1 w-72 max-h-[calc(100dvh-5rem)] overflow-y-auto bg-white border border-slate-200 rounded-2xl shadow-xl py-2 z-50 divide-y divide-slate-100 animate-scale-up">
+          <div className="absolute right-0 mt-1 w-72 max-h-[calc(100dvh-5rem)] overflow-y-auto bg-pane border border-line rounded-2xl shadow-xl py-2 z-50 divide-y divide-line animate-scale-up">
             <div className="pb-2">
               <FileActions {...files} onDone={onClose} />
             </div>
             {/* These two do not close the menu: the map changes behind it, and one tap may not be enough */}
             <div className="px-4 py-2">
-              <p className="text-xs font-semibold text-slate-500 mb-1">Tipo de linha</p>
+              <p className="text-xs font-semibold text-muted mb-1">Tipo de linha</p>
               <LineTypeControl lineType={lineType} onChangeLineType={onChangeLineType} />
             </div>
             <div className="px-4 py-2 flex items-center justify-between gap-3">
-              <span className="text-xs font-semibold text-slate-500">Zoom</span>
-              <div className="w-44 border border-slate-200 rounded-xl">
+              <span className="text-xs font-semibold text-muted">Zoom</span>
+              <div className="w-44 border border-line rounded-xl">
                 <ZoomControl zoom={zoom} onZoomIn={onZoomIn} onZoomOut={onZoomOut} />
               </div>
             </div>
@@ -61,7 +61,7 @@ export default function MoreMenu({
                   onClose();
                   onOpenHelp();
                 }}
-                className="w-full h-9 px-4 text-left text-sm font-medium text-slate-700 hover:bg-slate-50 flex items-center gap-2.5 cursor-pointer"
+                className="w-full h-9 px-4 text-left text-sm font-medium text-ink hover:bg-soft flex items-center gap-2.5 cursor-pointer"
               >
                 <HelpCircle size={16} />
                 Ajuda

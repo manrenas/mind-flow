@@ -26,7 +26,7 @@ const SAVE_LABELS: Record<SaveState, string> = {
 };
 
 const iconButton =
-  'size-9 shrink-0 flex items-center justify-center rounded-lg text-slate-600 hover:bg-slate-100 transition-colors cursor-pointer disabled:text-slate-400 disabled:bg-transparent disabled:cursor-not-allowed';
+  'size-9 shrink-0 flex items-center justify-center rounded-lg text-ink hover:bg-soft transition-colors cursor-pointer disabled:text-muted disabled:bg-transparent disabled:cursor-not-allowed';
 
 /**
  * Top bar. The name takes the space that the buttons leave, and is cut when it does not fit.
@@ -47,7 +47,7 @@ export default function Header({
   children,
 }: HeaderProps) {
   return (
-    <header className="h-16 shrink-0 bg-white border-b border-slate-200 px-1.5 desk:px-4 flex items-center gap-1 desk:gap-3 shadow-sm z-30">
+    <header className="h-16 shrink-0 bg-pane border-b border-line px-1.5 desk:px-4 flex items-center gap-1 desk:gap-3 shadow-sm z-30">
       <button
         type="button"
         onClick={onOpenSidebar}
@@ -60,12 +60,12 @@ export default function Header({
 
       <div className="flex-1 min-w-0">
         <div className="flex items-center gap-2">
-          <span className="hidden @4xl:inline text-xs font-bold text-indigo-700 shrink-0">Mind Flow</span>
+          <span className="hidden @4xl:inline text-xs font-bold text-ink shrink-0">Mind Flow</span>
           <input
             type="text"
             value={mapName}
             onChange={e => onRename(e.target.value)}
-            className="flex-1 min-w-0 w-full truncate font-bold text-slate-800 text-sm desk:text-base bg-transparent border-b border-transparent hover:border-slate-300 focus:border-indigo-500 focus:outline-none px-1 rounded"
+            className="flex-1 min-w-0 w-full truncate font-bold text-ink text-sm desk:text-base bg-transparent border-b border-transparent hover:border-line focus:border-accent focus:outline-none px-1 rounded"
             placeholder="Nome do mapa"
             title="Mudar o nome do mapa"
             aria-label="Nome do mapa"
@@ -73,7 +73,7 @@ export default function Header({
         </div>
         {/* The height is fixed, so that a change of state never moves the name */}
         <p data-testid="save-state" className={`h-4 px-1 text-xs leading-4 truncate ${
-            isPersistent && saveState === 'error' ? 'font-semibold text-rose-700' : 'text-slate-500'
+            isPersistent && saveState === 'error' ? 'font-semibold text-ink' : 'text-muted'
           }`}>
           {!isPersistent ? 'Nada fica guardado neste navegador' : SAVE_LABELS[saveState]}
         </p>
@@ -90,7 +90,7 @@ export default function Header({
           <button
             type="button"
             onClick={onOrganize}
-            className="h-9 min-w-9 any-pointer-coarse:min-w-11 px-2.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+            className="h-9 min-w-9 any-pointer-coarse:min-w-11 px-2.5 bg-soft hover:bg-soft text-ink rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
             title="Organizar o mapa"
             aria-label="Organizar"
           >

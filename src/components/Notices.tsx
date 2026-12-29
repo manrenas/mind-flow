@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { CircleAlert, Info, X } from 'lucide-react';
 import { Notice } from '../hooks/useNotices';
 
-const actionStyle = 'min-h-8 any-pointer-coarse:min-h-11 px-2.5 rounded-lg text-xs font-semibold text-indigo-700 hover:bg-indigo-50 cursor-pointer';
+const actionStyle = 'min-h-8 any-pointer-coarse:min-h-11 px-2.5 rounded-lg text-xs font-semibold text-ink hover:bg-soft cursor-pointer';
 
 function NoticeCard({ notice, onDismiss }: { notice: Notice; onDismiss: (id: string) => void }) {
   const [areDetailsOpen, setAreDetailsOpen] = useState(false);
@@ -19,13 +19,13 @@ function NoticeCard({ notice, onDismiss }: { notice: Notice; onDismiss: (id: str
     <div
       data-testid="notice"
       role={tone === 'error' ? 'alert' : 'status'}
-      className="pointer-events-auto bg-white border border-slate-200 rounded-2xl shadow-xl p-3 flex gap-2.5 text-slate-800 animate-fade-in"
+      className="pointer-events-auto bg-pane border border-line rounded-2xl shadow-xl p-3 flex gap-2.5 text-ink animate-fade-in"
     >
-      <Icon size={18} className={`mt-0.5 shrink-0 ${tone === 'error' ? 'text-rose-600' : 'text-indigo-600'}`} />
+      <Icon size={18} className={`mt-0.5 shrink-0 ${tone === 'error' ? 'text-ink' : 'text-ink'}`} />
       <div className="flex-1 min-w-0">
         <p className="text-sm leading-snug break-words">{text}</p>
         {areDetailsOpen && (
-          <ul className="mt-1.5 text-xs text-slate-600 list-disc pl-4 space-y-0.5 max-h-40 overflow-y-auto">
+          <ul className="mt-1.5 text-xs text-ink list-disc pl-4 space-y-0.5 max-h-40 overflow-y-auto">
             {details.map((detail, i) => (
               <li key={i} className="break-words">{detail}</li>
             ))}
@@ -51,7 +51,7 @@ function NoticeCard({ notice, onDismiss }: { notice: Notice; onDismiss: (id: str
         aria-label="Fechar aviso"
         title="Fechar aviso"
         onClick={() => onDismiss(id)}
-        className="size-8 any-pointer-coarse:size-11 -m-1 shrink-0 flex items-center justify-center rounded-full text-slate-500 hover:bg-slate-100 cursor-pointer"
+        className="size-8 any-pointer-coarse:size-11 -m-1 shrink-0 flex items-center justify-center rounded-full text-muted hover:bg-soft cursor-pointer"
       >
         <X size={16} />
       </button>

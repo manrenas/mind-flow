@@ -10,19 +10,19 @@ interface DeletedMapsProps {
 }
 
 const action =
-  'h-8 px-2 flex items-center gap-1.5 rounded-lg text-xs font-semibold hover:bg-slate-700/50 cursor-pointer';
+  'h-8 px-2 flex items-center gap-1.5 rounded-lg text-xs font-semibold hover:bg-accent cursor-pointer';
 
 function Confirmation({ question, onConfirm, onCancel }: { question: string; onConfirm: () => void; onCancel: () => void }) {
   return (
-    <div role="alertdialog" aria-label={question} className="mt-2 rounded-lg bg-slate-950/60 p-2.5">
-      <p className="text-xs text-slate-200">
+    <div role="alertdialog" aria-label={question} className="mt-2 rounded-lg bg-scrim p-2.5">
+      <p className="text-xs text-ink">
         {question} <span className="font-semibold">Não dá para recuperar.</span>
       </p>
       <div className="mt-1.5 flex flex-wrap gap-1.5">
-        <button type="button" onClick={onConfirm} className={`${action} bg-rose-700 text-white hover:bg-rose-600`}>
+        <button type="button" onClick={onConfirm} className={`${action} bg-accent text-on-accent hover:bg-accent`}>
           Sim, eliminar
         </button>
-        <button type="button" onClick={onCancel} autoFocus className={`${action} text-slate-200`}>
+        <button type="button" onClick={onCancel} autoFocus className={`${action} text-ink`}>
           Cancelar
         </button>
       </div>
@@ -47,7 +47,7 @@ export default function DeletedMaps({ deleted, onRestore, onErase }: DeletedMaps
         type="button"
         aria-expanded={isOpen}
         onClick={() => setIsOpen(!isOpen)}
-        className="w-full h-8 flex items-center justify-between text-xs font-semibold text-slate-300 hover:text-white cursor-pointer"
+        className="w-full h-8 flex items-center justify-between text-xs font-semibold text-ink hover:text-on-accent cursor-pointer"
       >
         Eliminados ({deleted.length})
         <ChevronDown size={16} className={`transition-transform ${isOpen ? 'rotate-180' : ''}`} />
@@ -55,20 +55,20 @@ export default function DeletedMaps({ deleted, onRestore, onErase }: DeletedMaps
 
       {isOpen && (
         <>
-          <p className="text-xs text-slate-400 mt-0.5 mb-2">Ficam aqui 30 dias, e depois desaparecem.</p>
+          <p className="text-xs text-muted mt-0.5 mb-2">Ficam aqui 30 dias, e depois desaparecem.</p>
           <ul className="space-y-2">
             {deleted.map(({ id, name, deletedAt }) => {
               const days = daysLeft(deletedAt);
               return (
-                <li key={id} className="rounded-xl bg-slate-800/50 p-3">
+                <li key={id} className="rounded-xl bg-accent p-3">
                   <p className="text-sm font-semibold leading-tight truncate">{name}</p>
-                  <p className="text-xs text-slate-400 mt-0.5">{days === 1 ? 'falta 1 dia' : `faltam ${days} dias`}</p>
+                  <p className="text-xs text-muted mt-0.5">{days === 1 ? 'falta 1 dia' : `faltam ${days} dias`}</p>
                   <div className="mt-1 -ml-2 flex flex-wrap">
                     <button
                       type="button"
                       onClick={() => onRestore(id)}
                       aria-label={`Recuperar ${name}`}
-                      className={`${action} text-indigo-300`}
+                      className={`${action} text-ink`}
                     >
                       <RotateCcw size={13} />
                       Recuperar
@@ -77,7 +77,7 @@ export default function DeletedMaps({ deleted, onRestore, onErase }: DeletedMaps
                       type="button"
                       onClick={() => setAsking({ ids: [id], isAll: false })}
                       aria-label={`Eliminar definitivamente ${name}`}
-                      className={`${action} text-rose-300`}
+                      className={`${action} text-ink`}
                     >
                       <Trash size={13} />
                       Eliminar definitivamente
@@ -93,7 +93,7 @@ export default function DeletedMaps({ deleted, onRestore, onErase }: DeletedMaps
           <button
             type="button"
             onClick={() => setAsking({ ids: deleted.map(d => d.id), isAll: true })}
-            className={`${action} mt-2 text-rose-300`}
+            className={`${action} mt-2 text-ink`}
           >
             <Trash size={13} />
             Esvaziar

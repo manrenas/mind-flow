@@ -25,7 +25,7 @@ export function LineTypeControl({ lineType, onChangeLineType }: LineTypeControlP
           onClick={() => onChangeLineType(id)}
           aria-pressed={lineType === id}
           className={`flex-1 h-7 px-2.5 text-xs font-semibold rounded-lg transition-colors cursor-pointer ${
-            lineType === id ? 'bg-slate-800 text-white' : 'text-slate-600 hover:bg-slate-100'
+            lineType === id ? 'bg-accent text-on-accent' : 'text-ink hover:bg-soft'
           }`}
         >
           {label}
@@ -42,13 +42,13 @@ export interface ZoomControlProps {
 }
 
 export function ZoomControl({ zoom, onZoomIn, onZoomOut }: ZoomControlProps) {
-  const buttonStyle = 'size-9 flex items-center justify-center text-slate-700 hover:bg-slate-50 cursor-pointer';
+  const buttonStyle = 'size-9 flex items-center justify-center text-ink hover:bg-soft cursor-pointer';
   return (
-    <div role="group" aria-label="Zoom" className="flex items-center divide-x divide-slate-200">
+    <div role="group" aria-label="Zoom" className="flex items-center divide-x divide-line">
       <button type="button" onClick={onZoomOut} className={`${buttonStyle} rounded-l-xl`} title="Diminuir zoom" aria-label="Diminuir zoom">
         <Minus size={16} />
       </button>
-      <span className="flex-1 min-w-14 text-xs font-semibold tabular-nums text-slate-600 text-center">
+      <span className="flex-1 min-w-14 text-xs font-semibold tabular-nums text-ink text-center">
         {Math.round(zoom * 100)}%
       </span>
       <button type="button" onClick={onZoomIn} className={`${buttonStyle} rounded-r-xl`} title="Aumentar zoom" aria-label="Aumentar zoom">
