@@ -2,13 +2,14 @@ import React, { useRef, useState, useEffect } from 'react';
 import { MindMapNode, ViewportState } from '../types';
 import { getConnectorPath } from '../utils/connector';
 import { FONT_FAMILY, measureTopic } from '../utils/measure';
-import { zoomAt } from '../utils/viewport';
+import { Screen, zoomAt } from '../utils/viewport';
 import TopicMenu from './TopicMenu';
 
 interface MindMapCanvasProps {
   nodes: MindMapNode[];
   selectedNodeId: string | null;
   viewport: ViewportState;
+  getScreen: () => Screen;
   onSelectNode: (nodeId: string | null) => void;
   onUpdateNodePosition: (nodeId: string, x: number, y: number) => void;
   onAddChildNode: (parentId: string) => void;
@@ -47,6 +48,7 @@ export default function MindMapCanvas({
   nodes,
   selectedNodeId,
   viewport,
+  getScreen,
   onSelectNode,
   onUpdateNodePosition,
   onAddChildNode,
@@ -333,6 +335,7 @@ export default function MindMapCanvas({
         <TopicMenu
           topic={selectedNode}
           viewport={viewport}
+          getScreen={getScreen}
           onAddChild={() => onAddChildNode(selectedNode.id)}
           onEdit={() => onStartEditing(selectedNode.id)}
           onOpenStyle={() => onOpenStylePanel(selectedNode.id)}

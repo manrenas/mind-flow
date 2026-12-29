@@ -166,3 +166,37 @@ test('o menu "mais" tem exportar, importar, tipo de linha, zoom e ajuda', async 
   await page.keyboard.press('Escape');
   await expect(menu).toHaveCount(0);
 });
+
+for (const [width, height] of [[320, 568], [390, 780], [667, 375], [1280, 800]] as const) {
+  test(`a ${width}×${height}, nada tapa o mapa ajustado nem o menu do tópico, e não sobra espaço`, async ({ page }) => {
+    await openApp(page, width, height);
+    // Um mapa alto, para a altura ser o que limita
+    await page.evaluate(() => {
+      const record = JSON.parse(localStorage.getItem('mind_flow:map:m')!);
+      record.map.nodes.forEach((n: { x: number; y: number }) => Object.assign(n, { x: n.x / 4, y: n.y * 6 }));
+      localStorage.setItem('mind_flow:map:m', JSON.stringify(record));
+    });
+    await page.reload();
+    const isPhone = width < 768;
+    const fit = isPhone ? bar(page).getByRole('button', { name: 'Ajustar' }) : page.getByTitle('Mostrar o mapa inteiro');
+    await fit.click();
+
+    const main = (await page.locator('main').boundingBox())!;
+    const controls = isPhone ? main.y + main.height : (await page.getByText('Linhas', { exact: true }).locator('..').boundingBox())!.y;
+    if (isPhone) expect(controls).toBeCloseTo((await bar(page).boundingBox())!.y, 0);
+    const boxes = await page.locator('.mind-map-node').evaluateAll(all => all.map(n => n.getBoundingClientRect().toJSON()));
+    const top = Math.min(...boxes.map(b => b.top));
+    const bottom = Math.max(...boxes.map(b => b.bottom));
+    expect(top).toBeGreaterThanOrEqual(main.y);
+    expect(bottom).toBeLessThanOrEqual(controls);
+    expect(top - main.y + controls - bottom).toBeLessThan(60);
+
+    for (const id of ['raiz', 'a', 'b', 'c', 'd']) {
+      await page.keyboard.press('Escape');
+      await page.locator(`#node-${id}`).click();
+      const menu = (await page.locator('.node-action-menu').boundingBox())!;
+      expect(menu.y).toBeGreaterThanOrEqual(main.y);
+      expect(menu.y + menu.height).toBeLessThanOrEqual(controls);
+    }
+  });
+}

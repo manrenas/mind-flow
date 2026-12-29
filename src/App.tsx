@@ -6,7 +6,7 @@ import { useNotices } from './hooks/useNotices';
 import { useShortcuts } from './hooks/useShortcuts';
 import { onFontsLoaded } from './utils/fonts';
 import { findRoot } from './utils/layout';
-import { fitView, openingView, revealTopic, ZOOM_STEP, zoomAt } from './utils/viewport';
+import { fitView, openingView, revealTopic, Screen, ZOOM_STEP, zoomAt } from './utils/viewport';
 import BottomBar from './components/BottomBar';
 import CanvasControls from './components/CanvasControls';
 import EditTopicModal from './components/EditTopicModal';
@@ -50,6 +50,7 @@ export default function App() {
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
   const [viewport, setViewport] = useState<ViewportState>({ x: 0, y: 0, zoom: 1 });
   const canvasAreaRef = useRef<HTMLElement>(null);
+  const controlsRef = useRef<HTMLDivElement>(null);
 
   // Modals & panels
   const [isLeftSidebarOpen, setIsLeftSidebarOpen] = useState(false);
@@ -75,22 +76,24 @@ export default function App() {
     if (redo()) clearSelection();
   };
 
-  const getCanvasSize = () => ({
-    width: canvasAreaRef.current?.clientWidth ?? 0,
-    height: canvasAreaRef.current?.clientHeight ?? 0,
-  });
+  const getScreen = (): Screen => {
+    const { clientWidth: width = 0, clientHeight: height = 0 } = canvasAreaRef.current ?? {};
+    const controls = controlsRef.current;
+    // In a phone the controls are not there, and their height is 0
+    return { width, height, coveredBottom: controls?.offsetHeight ? height - controls.offsetTop : 0 };
+  };
 
-  const showWholeMap = (nodes: MindMapNode[]) => setViewport(fitView(nodes, getCanvasSize()));
+  const showWholeMap = (nodes: MindMapNode[]) => setViewport(fitView(nodes, getScreen()));
 
   const zoomFromCentre = (factor: number) => {
-    const { width, height } = getCanvasSize();
+    const { width, height } = getScreen();
     setViewport(v => zoomAt(v, { x: width / 2, y: height / 2 }, v.zoom * factor));
   };
 
   // Opening a map, in any way, starts from a legible view of it
   const openMapId = status === 'ready' ? activeMap?.id : undefined;
   useLayoutEffect(() => {
-    if (openMapId) setViewport(openingView(activeMap.nodes, getCanvasSize()));
+    if (openMapId) setViewport(openingView(activeMap.nodes, getScreen()));
   }, [openMapId]);
 
   // A font that arrives late changes the size of the topics: draw them again
@@ -128,7 +131,7 @@ export default function App() {
     // Keep style panel closed so the new topic (and its menu) stay reachable on mobile
     setIsRightPanelOpen(false);
     setSelectedNodeId(newChild.id);
-    setViewport(v => revealTopic(v, newChild, getCanvasSize()));
+    setViewport(v => revealTopic(v, newChild, getScreen()));
     startEditing(newChild.id, newChild.text);
   };
 
@@ -296,6 +299,7 @@ export default function App() {
               nodes={activeMap.nodes}
               selectedNodeId={selectedNodeId}
               viewport={viewport}
+              getScreen={getScreen}
               onSelectNode={(nodeId) => {
                 setSelectedNodeId(nodeId);
                 // Do NOT auto-open the style panel: on mobile it covers the canvas
@@ -318,7 +322,7 @@ export default function App() {
           )}
 
           {/* CANVAS FLOATING OVERLAY UI CONTROLS */}
-          <CanvasControls {...mapControls} onFit={() => showWholeMap(activeMap.nodes)} />
+          <CanvasControls ref={controlsRef} {...mapControls} onFit={() => showWholeMap(activeMap.nodes)} />
 
           {/* Active node property Quick Editor drawer overlay (on select) */}
           {!selectedNodeId && (

@@ -68,7 +68,7 @@ describe('exportação', () => {
 describe('vista', () => {
   it('mostra o mapa inteiro, mesmo com 200 tópicos num ecrã de telemóvel', () => {
     const nodes = makeVariedMap(200).map((n, i) => ({ ...n, y: i * 100 }));
-    const v = fitView(nodes, { width: 390, height: 730 });
+    const v = fitView(nodes, { width: 390, height: 730, coveredBottom: 0 });
     nodes.forEach(n => {
       const { height } = measureTopic(n);
       expect((n.y - height / 2) * v.zoom + v.y).toBeGreaterThanOrEqual(0);

@@ -1,11 +1,12 @@
 import React, { useLayoutEffect, useRef } from 'react';
 import { Edit3, Palette, Plus, Trash } from 'lucide-react';
 import { MindMapNode, ViewportState } from '../types';
-import { placeMenu } from '../utils/viewport';
+import { placeMenu, Screen } from '../utils/viewport';
 
 interface TopicMenuProps {
   topic: MindMapNode;
   viewport: ViewportState;
+  getScreen: () => Screen;
   onAddChild: () => void;
   onEdit: () => void;
   onOpenStyle: () => void;
@@ -16,7 +17,7 @@ interface TopicMenuProps {
  * Actions of the selected topic. It lives outside the layer that zooms, so its size on
  * screen is always the same, and it stays inside the canvas wherever the topic is.
  */
-export default function TopicMenu({ topic, viewport, onAddChild, onEdit, onOpenStyle, onDelete }: TopicMenuProps) {
+export default function TopicMenu({ topic, viewport, getScreen, onAddChild, onEdit, onOpenStyle, onDelete }: TopicMenuProps) {
   const menuRef = useRef<HTMLDivElement>(null);
   const placeRef = useRef(() => {});
 
@@ -24,13 +25,12 @@ export default function TopicMenu({ topic, viewport, onAddChild, onEdit, onOpenS
   useLayoutEffect(() => {
     placeRef.current = () => {
       const menu = menuRef.current;
-      const canvas = menu?.parentElement;
-      if (!menu || !canvas) return;
+      if (!menu) return;
       const { x, y } = placeMenu(
         topic,
         viewport,
         { width: menu.offsetWidth, height: menu.offsetHeight },
-        { width: canvas.clientWidth, height: canvas.clientHeight }
+        getScreen()
       );
       menu.style.left = `${x}px`;
       menu.style.top = `${y}px`;
