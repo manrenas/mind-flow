@@ -62,7 +62,25 @@
   --color-soft: color-mix(in srgb, var(--ink) 9%, transparent);
   --color-field: color-mix(in srgb, var(--pane) 70%, transparent);
   --color-line: color-mix(in srgb, var(--ink) 18%, transparent);
+  --ease-spring: var(--spring);
   --color-scrim: rgb(0 0 0 / 0.45);
+}
+
+/*
+ * Movement: all the durations and the only two curves. `spring` is for what answers to a touch, and
+ * `settle` for what comes in and stops. What leaves is quick, with `ease-in`. JavaScript reads them
+ * from here: see motion.ts. Only `transform`, opacity and colours move, never the blur of the glass.
+ */
+:root {
+  --spring: cubic-bezier(0.3, 1.7, 0.5, 1);
+  --settle: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --press: 0.08s; /* under the finger */
+  --fast: 0.18s; /* a change of colour, and what leaves */
+  --respond: 0.32s; /* after a touch */
+  --enter: 0.34s; /* a panel, a window, undo */
+  --glide: 0.42s; /* the map and the camera */
+  --theme: 0.45s;
+  --grow: 0.7s; /* a map that opens */
 }
 
 html,
@@ -125,55 +143,67 @@ body {
   }
 }
 
-@keyframes fadeIn {
+/* What comes in. It leaves with a ghost: see useLeaving in motion.ts */
+@keyframes enter {
   from {
     opacity: 0;
+    scale: var(--from-scale, 1);
+    translate: 0 var(--from-y, 0);
   }
-  to {
-    opacity: 1;
+}
+.enter-fade {
+  animation: enter var(--fast);
+}
+.enter-panel {
+  --from-scale: 0.94;
+  --from-y: -10px;
+  transform-origin: var(--from-x, 85%) 0;
+  animation: enter var(--enter) var(--settle);
+}
+@variant phone {
+  .enter-panel {
+    --from-y: 36px;
+    transform-origin: 50% 100%;
+  }
+}
+.enter-window {
+  --from-scale: 0.94;
+  --from-y: 14px;
+  animation: enter var(--enter) var(--settle);
+}
+.enter-menu {
+  --from-scale: 0.86;
+  --from-y: -8px;
+  animation: enter var(--respond) var(--spring);
+}
+.enter-notice {
+  --from-y: -14px;
+  animation: enter var(--respond) var(--spring);
+}
+
+@layer base {
+  button {
+    transition:
+      scale var(--respond) var(--spring),
+      background-color var(--fast),
+      opacity var(--fast);
+  }
+  button:active:not(:disabled) {
+    scale: 0.92;
+    transition-duration: var(--press);
   }
 }
 
-@keyframes slideUp {
-  from {
-    opacity: 0;
-    transform: translateY(16px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
+/* A copy that is only seen leaving */
+[data-leaving] {
+  pointer-events: none;
 }
-
-@keyframes scaleUp {
-  from {
-    opacity: 0;
-    transform: scale(0.97);
-  }
-  to {
-    opacity: 1;
-    transform: scale(1);
-  }
-}
-
-.animate-fade-in {
-  animation: fadeIn 0.2s ease-out forwards;
-}
-
-.animate-slide-up {
-  animation: slideUp 0.24s cubic-bezier(0.22, 1, 0.36, 1) forwards;
-}
-
-.animate-scale-up {
-  animation: scaleUp 0.22s cubic-bezier(0.22, 1, 0.36, 1) forwards;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .animate-fade-in,
-  .animate-slide-up,
-  .animate-scale-up {
-    animation: none;
-  }
+[data-leaving],
+[data-leaving] *,
+[data-leaving] *::before,
+[data-leaving] *::after {
+  animation: none !important;
+  transition: none !important;
 }
 
 /* Custom Scrollbar */
@@ -309,7 +339,7 @@ input[type="checkbox"]::before {
   inset: 7px 0;
   border-radius: 20px;
   background: color-mix(in srgb, var(--ink) 50%, transparent);
-  transition: background 0.2s;
+  transition: background var(--fast);
 }
 input[type="checkbox"]::after {
   left: 3px;
@@ -319,7 +349,7 @@ input[type="checkbox"]::after {
   border-radius: 50%;
   background: var(--pane);
   box-shadow: 0 1px 4px rgb(0 0 0 / 0.3);
-  transition: translate 0.2s;
+  transition: translate var(--respond) var(--spring);
 }
 input[type="checkbox"]:checked::before {
   background: var(--accent);
