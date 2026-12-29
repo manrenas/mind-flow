@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { MindMap } from '../types';
 import { downloadOriginal } from '../utils/export';
-import { Original } from '../utils/mapStore';
+import { DeletedMap, Original } from '../utils/mapStore';
+import DeletedMaps from './DeletedMaps';
 import { Plus, Search, Map, Trash, Copy, Calendar, Download, Folder, X } from 'lucide-react';
 
 interface MapsSidebarProps {
@@ -13,6 +14,9 @@ interface MapsSidebarProps {
   onCreateNewMap: (name?: string) => void;
   onDuplicateMap: (mapId: string) => void;
   onDeleteMap: (mapId: string) => void;
+  deletedMaps: DeletedMap[];
+  onRestoreMap: (mapId: string) => void;
+  onEraseMaps: (mapIds: string[]) => void;
   onClose: () => void;
 }
 
@@ -24,6 +28,9 @@ export default function MapsSidebar({
   onCreateNewMap,
   onDuplicateMap,
   onDeleteMap,
+  deletedMaps,
+  onRestoreMap,
+  onEraseMaps,
   onClose,
 }: MapsSidebarProps) {
   const [searchQuery, setSearchQuery] = useState('');
@@ -156,9 +163,7 @@ export default function MapsSidebar({
                       <button
                         onClick={(e) => {
                           e.stopPropagation();
-                          if (confirm(`Eliminar o mapa «${map.name}»?`)) {
-                            onDeleteMap(map.id);
-                          }
+                          onDeleteMap(map.id);
                         }}
                         aria-label={`Eliminar ${map.name}`}
                         className="size-8 flex items-center justify-center cursor-pointer text-slate-400 hover:text-rose-500 hover:bg-slate-700/50 rounded transition-colors"
@@ -173,6 +178,8 @@ export default function MapsSidebar({
             );
           })
         )}
+
+        {deletedMaps.length > 0 && <DeletedMaps deleted={deletedMaps} onRestore={onRestoreMap} onErase={onEraseMaps} />}
 
         {originals.length > 0 && (
           <section className="pt-4 px-3" aria-label="Originais guardados">

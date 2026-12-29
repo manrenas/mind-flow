@@ -152,6 +152,44 @@ export function deleteMap(storage: Storage, id: string) {
   );
 }
 
+/** Brings a deleted map back. `base` takes the place of `deletedAt`, so this never needs space either. */
+export function restoreMap(storage: Storage, id: string) {
+  const record = readRecord(storage, id);
+  if (!record?.deletedAt) return;
+  write(storage, MAP_KEY + id, JSON.stringify({ version: STORAGE_VERSION, rev: newRev(), base: record.rev, map: record.map }));
+}
+
+/** Erases a deleted map for good. Not if it was recovered in the meantime, in another tab. */
+export function eraseDeleted(storage: Storage, id: string) {
+  const record = readRecord(storage, id);
+  if (record?.deletedAt && record.version <= STORAGE_VERSION) removeRecord(storage, id);
+}
+
+export interface DeletedMap {
+  id: string;
+  name: string;
+  deletedAt: number;
+}
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+const DAYS_KEPT = 30;
+
+/** How many days a deleted map can still be recovered. Zero or less: its time has passed. */
+export const daysLeft = (deletedAt: number) =>
+  Math.min(DAYS_KEPT, Math.ceil(DAYS_KEPT - (Date.now() - deletedAt) / DAY_MS));
+
+/** The maps that can still be recovered, the last deleted first. Those with more than 30 days are erased. */
+export function listDeleted(storage: Storage): DeletedMap[] {
+  const deleted: DeletedMap[] = [];
+  listMapIds(storage).forEach(id => {
+    const record = readRecord(storage, id);
+    if (typeof record?.deletedAt !== 'number' || record.version > STORAGE_VERSION) return;
+    if (daysLeft(record.deletedAt) <= 0) eraseDeleted(storage, id);
+    else deleted.push({ id, name: String(record.map?.name || 'Mapa sem nome'), deletedAt: record.deletedAt });
+  });
+  return deleted.sort((a, b) => b.deletedAt - a.deletedAt);
+}
+
 export function saveIndex(storage: Storage, maps: MindMap[]) {
   const entries = maps.map(({ id, name, updatedAt }) => ({ id, name, updatedAt }));
   write(storage, INDEX_KEY, JSON.stringify({ version: STORAGE_VERSION, maps: entries }));
@@ -197,14 +235,14 @@ export interface LoadedMaps {
   newer: number;
 }
 
-/** Reads all the maps. One that is damaged never stops the others from opening. */
-export function loadMaps(storage: Storage): LoadedMaps {
+/** Reads all the maps, or only one. One that is damaged never stops the others from opening. */
+export function loadMaps(storage: Storage, onlyId?: string): LoadedMaps {
   const result: LoadedMaps = { maps: [], lastId: readLast(storage), damaged: [], readOnly: new Set(), newer: 0 };
   const index = readJSON(storage, INDEX_KEY)?.maps;
   const entries: { id: string; name?: string }[] = Array.isArray(index) ? index.filter(e => typeof e?.id === 'string') : [];
   const names = new Map(entries.map(e => [e.id, e.name]));
 
-  new Set([...names.keys(), ...listMapIds(storage)]).forEach(id => {
+  new Set(onlyId ? [onlyId] : [...names.keys(), ...listMapIds(storage)]).forEach(id => {
     const text = storage.getItem(MAP_KEY + id);
     if (text === null) return;
     const record = readRecord(storage, id);

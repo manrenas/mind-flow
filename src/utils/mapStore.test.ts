@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { FakeStorage } from './fakeStorage';
-import { addBackup, deleteMap, listBackups, loadMaps, saveIndex, saveLast, saveMap } from './mapStore';
+import { addBackup, deleteMap, eraseDeleted, listBackups, listDeleted, restoreMap, loadMaps, saveIndex, saveLast, saveMap } from './mapStore';
 import type { MindMap } from '../types';
 import { makeTopic } from './testMaps';
 
@@ -54,6 +54,25 @@ describe('registos por mapa', () => {
 });
 
 describe('eliminar', () => {
+  it('recuperar também não precisa de espaço, e o mapa volta igual', () => {
+    const storage = makeStore([a, b]);
+    deleteMap(storage, 'a');
+    storage.limit = storage.used;
+    restoreMap(storage, 'a');
+    expect(loadMaps(storage).maps).toEqual([a, b]);
+    expect(listDeleted(storage)).toEqual([]);
+  });
+
+  it('só apaga de vez um mapa que ainda esteja eliminado', () => {
+    const storage = makeStore([a, b]);
+    deleteMap(storage, 'b');
+    expect(listDeleted(storage)).toMatchObject([{ id: 'b', name: 'Mapa b' }]);
+    eraseDeleted(storage, 'a');
+    eraseDeleted(storage, 'b');
+    expect(ids(storage)).toEqual(['a']);
+    expect(storage.getItem('mind_flow:map:b')).toBeNull();
+  });
+
   it('funciona com o armazenamento cheio, sem perder o mapa', () => {
     const storage = makeStore([a, b, c]);
     storage.limit = storage.used;

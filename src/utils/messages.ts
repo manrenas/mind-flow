@@ -30,7 +30,7 @@ export function describeImport(result: ParsedMap, original?: Original): Message 
     return { tone: 'error', text: 'Este ficheiro não é um mapa do Mind Flow. Nada foi alterado.' };
   }
   const { map, problems } = result;
-  if (problems.length === 0) return { tone: 'info', text: `Mapa «${map.name}» importado.`, isBrief: true };
+  if (problems.length === 0) return { tone: 'info', text: `Mapa «${map.name}» importado.`, seconds: 5 };
   if (original) return describeRepair(original, true);
   return {
     tone: 'info',
@@ -111,6 +111,30 @@ export const describeReadOnly = (): Message => ({
   id: 'so-leitura',
   tone: 'error',
   text: 'Este mapa está aberto só para leitura, porque não há espaço para guardar o original estragado. Descarrega-o na lista de mapas.',
+});
+
+export const DELETED_ID = 'mapa-eliminado';
+
+export const describeDeleted = (name: string, isKept: boolean, onUndo: () => void): Message => ({
+  id: DELETED_ID,
+  tone: 'info',
+  text: isKept
+    ? `Mapa «${name}» eliminado. Fica 30 dias em «Eliminados», no fim da lista de mapas.`
+    : `Mapa «${name}» eliminado. Não coube em «Eliminados»: só o podes recuperar agora.`,
+  actions: [{ label: 'Anular', onClick: onUndo }],
+  seconds: isKept ? 10 : undefined,
+});
+
+export const describeRestored = (name: string): Message => ({
+  tone: 'info',
+  text: `Mapa «${name}» recuperado. Está no início da lista.`,
+  seconds: 5,
+});
+
+export const describeDeleteError = (name: string): Message => ({
+  id: DELETED_ID,
+  tone: 'error',
+  text: `Não foi possível eliminar o mapa «${name}». Continua na lista.`,
 });
 
 export const SAVE_ERROR_ID = 'gravacao';

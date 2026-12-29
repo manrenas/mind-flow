@@ -7,8 +7,8 @@ export interface Notice {
   /** Shown only when the user asks for them */
   details?: string[];
   actions?: { label: string; onClick: () => void }[];
-  /** Closes by itself after a few seconds: only for good news that need no answer */
-  isBrief?: boolean;
+  /** Closes by itself after this time: only when nothing is lost by not reading it */
+  seconds?: number;
 }
 
 /** Messages of the app to the user, on top of the map, instead of `alert`. */

@@ -7,7 +7,6 @@ test.beforeEach(async ({ page }) => {
   await page.context().route(/^https?:\/\/(?!localhost)/, route => route.abort());
   // Nenhuma mensagem pode vir em janelas do browser
   page.on('dialog', dialog => {
-    if (dialog.message().startsWith('Eliminar o mapa')) return dialog.accept();
     throw new Error(`alert ou confirm inesperado: ${dialog.message()}`);
   });
 });
@@ -174,14 +173,16 @@ test.describe('arranque', () => {
     await page.getByText('Mapa um').hover();
     await page.getByTitle('Eliminar mapa').first().click();
     await expect(title(page)).toHaveValue('Mapa dois');
-    await expect(notice(page)).toHaveCount(0);
+    await expect(notice(page)).toContainText('Mapa «Mapa um» eliminado. Fica 30 dias');
+    await expect(notice(page)).toHaveCount(1);
     await fill(page);
 
     await title(page).fill('Um nome bastante mais comprido do que o anterior');
-    await expect(notice(page)).toContainText('Não foi possível guardar');
+    const error = notice(page).filter({ hasText: 'Não foi possível guardar' });
+    await expect(error).toBeVisible();
     await page.evaluate(() => localStorage.removeItem('enchimento'));
     await title(page).fill('Agora cabe');
-    await expect(notice(page)).toHaveCount(0);
+    await expect(error).toHaveCount(0);
     await page.reload();
     await expect(title(page)).toHaveValue('Agora cabe');
     await expect(page.getByText('Mapa um')).toHaveCount(0);

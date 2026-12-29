@@ -7,24 +7,32 @@ import {
   addBackup,
   Damage,
   deleteMap as deleteStoredMap,
+  DeletedMap,
+  eraseDeleted,
   KEY_PREFIX,
   listBackups,
+  listDeleted,
   loadMaps,
   NoSpaceError,
   openStorage,
   Original,
   readRecord,
+  restoreMap as restoreStoredMap,
   saveLast,
   saveMap,
 } from '../utils/mapStore';
 import {
   describeBlockedStorage,
+  DELETED_ID,
   describeDamage,
+  describeDeleted,
+  describeDeleteError,
   describeImport,
   describeLegacyChanges,
   describeNewerMaps,
   describeNoSpaceForChanges,
   describeReadOnly,
+  describeRestored,
 } from '../utils/messages';
 import { hasLegacyChanges, importLegacyChanges, isMigrated, LEGACY_KEY, migrate, withLock } from '../utils/migration';
 import { useHistory } from './useHistory';
@@ -37,7 +45,17 @@ const LEGACY_QUIET_MS = 2000;
 export const TAB_MAP_KEY = `${KEY_PREFIX}tab`;
 export const AVOID_MAP_KEY = `${KEY_PREFIX}avoid`;
 
+/** What is needed to undo the deletion of a map */
+interface Deletion {
+  map: MindMap;
+  index: number;
+  wasActive: boolean;
+  /** The other maps, as they were right after it */
+  remaining: MindMap[];
+}
+
 interface MapsOptions {
+  notices: Notice[];
   notify: (notice: Omit<Notice, 'id'> & { id?: string }) => void;
   dismiss: (id: string) => void;
 }
@@ -54,12 +72,14 @@ function getDescendantIds(nodeId: string, nodeList: MindMapNode[]): string[] {
 }
 
 /** The user's maps: loading, saving, undo/redo and every change to their content. */
-export function useMaps({ notify, dismiss }: MapsOptions) {
+export function useMaps({ notices, notify, dismiss }: MapsOptions) {
   const [maps, setMaps] = useState<MindMap[]>([]);
   const [activeMapId, setActiveMapId] = useState<string>('');
   const [status, setStatus] = useState<'loading' | 'ready' | 'noSpace'>('loading');
   const [failure, setFailure] = useState<unknown>(null);
   const [originals, setOriginals] = useState<Original[]>([]);
+  const [deletedMaps, setDeletedMaps] = useState<DeletedMap[]>([]);
+  const [lastDeletion, setLastDeletion] = useState<Deletion | null>(null);
   const [{ storage, isPersistent }] = useState(() => openStorage());
   const [tabStorage] = useState(() => openStorage('sessionStorage').storage);
   // The refs are ahead of the state: several changes may come before the next render
@@ -136,6 +156,7 @@ export function useMaps({ notify, dismiss }: MapsOptions) {
     const firstId = candidates.find(id => id !== avoidId && loaded.maps.some(m => m.id === id))!;
 
     replaceMaps(loaded.maps);
+    refreshDeleted();
     openMap(firstId);
     if (!isPersistent) notify(describeBlockedStorage());
     if (loaded.newer > 0) notify(describeNewerMaps(loaded.newer));
@@ -188,21 +209,8 @@ export function useMaps({ notify, dismiss }: MapsOptions) {
     };
   }, [status]);
 
-  /** Takes note of what is different between two lists of maps, to be saved. */
-  const persist = (prev: MindMap[], next: MindMap[]) => {
-    const removed = prev.filter(m => !next.some(n => n.id === m.id));
-    removed.forEach(m => {
-      try {
-        // So that what is kept of a deleted map is its last version, if there is room for it
-        if (unsaved.delete(m.id)) saveMap(storage, m);
-      } catch {
-        // The version that was already stored is kept instead
-      }
-      deleteStoredMap(storage, m.id);
-    });
+  const saveChanges = (prev: MindMap[], next: MindMap[]) =>
     saveSoon(next.filter(m => !prev.includes(m)).map(m => m.id));
-    if (removed.length > 0) flush();
-  };
 
   /** A map whose original could not be kept cannot be changed: saving it would destroy it. */
   const canEdit = (mapId: string) => {
@@ -222,18 +230,26 @@ export function useMaps({ notify, dismiss }: MapsOptions) {
       return m;
     });
     replaceMaps(updated);
-    persist(prev, updated);
+    saveChanges(prev, updated);
   };
+
+  /** While its notice is open and nothing else changed, undo is for the map that was just deleted. */
+  const canUndoDelete = () =>
+    lastDeletion?.remaining === mapsRef.current && notices.some(n => n.id === DELETED_ID);
 
   /** Undo or redo in the open map. Returns false when there is nothing to do. */
   const moveInHistory = (by: 1 | -1) => {
+    if (by === -1 && canUndoDelete()) {
+      undoDelete(lastDeletion!);
+      return true;
+    }
     const mapId = activeMapIdRef.current;
     const content = history.move(mapId, by);
     if (!content) return false;
     const prev = mapsRef.current;
     const next = prev.map(m => (m.id === mapId ? { ...m, ...content, updatedAt: new Date().toISOString() } : m));
     replaceMaps(next);
-    persist(prev, next);
+    saveChanges(prev, next);
     return true;
   };
 
@@ -291,16 +307,82 @@ export function useMaps({ notify, dismiss }: MapsOptions) {
     return true;
   };
 
-  // Delete map. Returns true when the deleted map was the active one
+  const refreshDeleted = () => setDeletedMaps(listDeleted(storage));
+
+  /** Puts a map that was just deleted back in its place, with its undo history. */
+  const undoDelete = ({ map, index, wasActive }: Deletion) => {
+    dismiss(DELETED_ID);
+    setLastDeletion(null);
+    if (mapsRef.current.some(m => m.id === map.id)) return;
+    restoreStoredMap(storage, map.id);
+    const next = [...mapsRef.current];
+    next.splice(index, 0, map);
+    replaceMaps(next);
+    saveSoon([map.id]); // changes that did not fit before are only here
+    flush();
+    refreshDeleted();
+    if (wasActive) openMap(map.id);
+  };
+
+  /** Moves a map to «Eliminados». Returns true when it was the open one. */
   const deleteMap = (mapId: string) => {
-    if (maps.length <= 1) return false;
+    const prev = mapsRef.current;
+    const index = prev.findIndex(m => m.id === mapId);
+    if (index < 0 || prev.length <= 1) return false;
 
-    const remaining = maps.filter(m => m.id !== mapId);
-    updateMapsState(() => remaining);
+    const map = prev[index];
+    try {
+      if (unsaved.has(mapId)) saveMap(storage, map); // what is kept is its last version
+    } catch {
+      // The version that was already stored is kept instead
+    }
+    try {
+      deleteStoredMap(storage, mapId);
+    } catch {
+      notify(describeDeleteError(map.name));
+      return false;
+    }
+    unsaved.delete(mapId);
 
-    if (activeMapId !== mapId) return false;
-    openMap(remaining[0].id);
-    return true;
+    const remaining = prev.filter(m => m !== map);
+    replaceMaps(remaining);
+    saveSoon([]); // the index
+    flush();
+    refreshDeleted();
+
+    const wasActive = activeMapIdRef.current === mapId;
+    const deletion = { map, index, wasActive, remaining };
+    setLastDeletion(deletion);
+    notify(describeDeleted(map.name, !!readRecord(storage, mapId)?.deletedAt, () => undoDelete(deletion)));
+    if (wasActive) openMap(remaining[0].id);
+    return wasActive;
+  };
+
+  /** Brings a map back from «Eliminados», to the start of the list. */
+  const restoreMap = (mapId: string) => {
+    restoreStoredMap(storage, mapId);
+    // It may be damaged, or have been erased or recovered in another tab
+    const { maps: [map], damaged, readOnly } = loadMaps(storage, mapId);
+    reportDamage(damaged);
+    readOnly.forEach(id => readOnlyRef.current.add(id));
+    if (map && !mapsRef.current.some(m => m.id === mapId)) {
+      replaceMaps([map, ...mapsRef.current]);
+      saveSoon([]);
+      flush();
+      notify(describeRestored(map.name));
+    }
+    if (lastDeletion?.map.id === mapId) dismiss(DELETED_ID);
+    refreshDeleted();
+  };
+
+  /** Erases maps of «Eliminados» for good. The interface has already asked for a confirmation. */
+  const eraseMaps = (mapIds: string[]) => {
+    mapIds.forEach(id => {
+      eraseDeleted(storage, id);
+      history.forget(id);
+    });
+    if (lastDeletion && mapIds.includes(lastDeletion.map.id)) dismiss(DELETED_ID);
+    refreshDeleted();
   };
 
   // Rename current active map
@@ -482,7 +564,7 @@ export function useMaps({ notify, dismiss }: MapsOptions) {
     isPersistent,
     saveState,
     originals,
-    canUndo: history.canMove(activeMapId, -1),
+    canUndo: canUndoDelete() || history.canMove(activeMapId, -1),
     canRedo: history.canMove(activeMapId, 1),
     undo: () => moveInHistory(-1),
     redo: () => moveInHistory(1),
@@ -491,6 +573,9 @@ export function useMaps({ notify, dismiss }: MapsOptions) {
     createMap,
     duplicateMap,
     deleteMap,
+    deletedMaps,
+    restoreMap,
+    eraseMaps,
     renameActiveMap,
     importMap,
     updateNodePosition,

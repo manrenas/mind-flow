@@ -2,17 +2,15 @@ import React, { useEffect, useState } from 'react';
 import { CircleAlert, Info, X } from 'lucide-react';
 import { Notice } from '../hooks/useNotices';
 
-const BRIEF_MS = 5000;
-
 const actionStyle = 'min-h-8 any-pointer-coarse:min-h-11 px-2.5 rounded-lg text-xs font-semibold text-indigo-700 hover:bg-indigo-50 cursor-pointer';
 
 function NoticeCard({ notice, onDismiss }: { notice: Notice; onDismiss: (id: string) => void }) {
   const [areDetailsOpen, setAreDetailsOpen] = useState(false);
-  const { id, tone, text, details = [], actions = [], isBrief } = notice;
+  const { id, tone, text, details = [], actions = [], seconds } = notice;
 
   useEffect(() => {
-    if (!isBrief) return;
-    const timer = setTimeout(() => onDismiss(id), BRIEF_MS);
+    if (!seconds) return;
+    const timer = setTimeout(() => onDismiss(id), seconds * 1000);
     return () => clearTimeout(timer);
   }, [notice]);
 

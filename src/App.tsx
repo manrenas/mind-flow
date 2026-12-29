@@ -41,6 +41,9 @@ export default function App() {
     createMap,
     duplicateMap,
     deleteMap,
+    deletedMaps,
+    restoreMap,
+    eraseMaps,
     renameActiveMap,
     importMap,
     updateNodePosition,
@@ -52,7 +55,7 @@ export default function App() {
     deleteNode,
     organizeActiveMap,
     setLineType,
-  } = useMaps({ notify, dismiss });
+  } = useMaps({ notices, notify, dismiss });
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
   const [viewport, setViewport] = useState<ViewportState>({ x: 0, y: 0, zoom: 1 });
   const canvasAreaRef = useRef<HTMLElement>(null);
@@ -99,7 +102,9 @@ export default function App() {
   // Opening a map, in any way, starts from a legible view of it
   const openMapId = status === 'ready' ? activeMap?.id : undefined;
   useLayoutEffect(() => {
-    if (openMapId) setViewport(openingView(activeMap.nodes, getScreen()));
+    if (!openMapId) return;
+    setViewport(openingView(activeMap.nodes, getScreen()));
+    clearSelection(); // two maps can have topics with the same id
   }, [openMapId]);
 
   // A font that arrives late changes the size of the topics: draw them again
@@ -290,6 +295,9 @@ export default function App() {
               onCreateNewMap={handleCreateNewMap}
               onDuplicateMap={handleDuplicateMap}
               onDeleteMap={handleDeleteMap}
+              deletedMaps={deletedMaps}
+              onRestoreMap={restoreMap}
+              onEraseMaps={eraseMaps}
               onClose={() => setIsLeftSidebarOpen(false)}
             />
           </div>
