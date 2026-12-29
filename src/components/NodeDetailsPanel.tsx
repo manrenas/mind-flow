@@ -4,8 +4,9 @@ import { MindMapNode } from '../types';
 import { textOn } from '../utils/color';
 import { DEFAULT_LINE_COLOR, PALE_COLORS, SOLID_COLORS, TEXT_COLORS } from '../utils/palette';
 import { play, pop } from '../utils/motion';
-import { ColorField, Pill, segment, Segmented, Slider, Switch, textField, useSlidingPill } from './controls';
+import { ColorField, Pill, segment, Segmented, Slider, Switch, useSlidingPill } from './controls';
 import Panel from './Panel';
+import TopicText from './TopicText';
 
 interface NodeDetailsPanelProps {
   node: MindMapNode;
@@ -188,14 +189,7 @@ export default function NodeDetailsPanel({
 
         {tab === 'Texto' && (
           <>
-            <input
-              type="text"
-              value={node.text}
-              onChange={e => onUpdateNode({ text: e.target.value })}
-              className={textField}
-              placeholder="Escreve o texto..."
-              aria-label="Texto do tópico"
-            />
+            <TopicText text={node.text} onChange={text => onUpdateNode({ text })} />
             <div className="flex gap-2">
               <button type="button" aria-pressed={node.isBold} onClick={() => onUpdateNode({ isBold: !node.isBold })} className={toggle}>
                 <Bold size={16} /> Negrito

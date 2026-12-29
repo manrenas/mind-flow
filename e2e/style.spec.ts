@@ -123,3 +123,25 @@ test('sem "Pintar o ramo todo" só muda o tópico, e a opção só aparece quand
     await expect(panel(page).getByRole('switch')).toHaveCount(0);
   }
 });
+
+test('escrever no painel mantém as quebras de linha, e o campo cresce até 4 linhas', async ({ page }) => {
+  await openTab(page, 'a', 'Texto');
+  const field = panel(page).getByPlaceholder('Escreve o texto...');
+  const readHeight = async () => (await field.boundingBox())!.height;
+  const single = await readHeight();
+  await field.fill('linha 1\nlinha 2');
+  const double = await readHeight();
+  expect(double).toBeGreaterThan(single + 15);
+  await field.press('End');
+  await page.keyboard.type('!');
+  expect((await readNode(page, 'a')).text).toBe('linha 1\nlinha 2!');
+  await expect(page.locator('#node-a > span')).toHaveText(['linha 1', 'linha 2!']);
+
+  await field.fill('1\n2\n3\n4');
+  const four = await readHeight();
+  await field.fill('1\n2\n3\n4\n5\n6');
+  expect(await readHeight()).toBe(four);
+  expect(four).toBeGreaterThan(double + 30);
+  await field.fill('curto');
+  expect(await readHeight()).toBe(single);
+});
