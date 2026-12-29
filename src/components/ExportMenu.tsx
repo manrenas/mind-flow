@@ -1,92 +1,36 @@
-import React, { useRef } from 'react';
-import { Download, Upload } from 'lucide-react';
-import { MindMap } from '../types';
-import { downloadFile, exportToPNG, exportToSVG, toFilename } from '../utils/export';
+import React from 'react';
+import { Download } from 'lucide-react';
+import FileActions, { FileActionsProps } from './FileActions';
 
-interface ExportMenuProps {
-  map: MindMap;
+interface ExportMenuProps extends Omit<FileActionsProps, 'onDone'> {
   isOpen: boolean;
   onToggle: () => void;
   onClose: () => void;
-  onImport: (e: React.ChangeEvent<HTMLInputElement>) => void;
-  onExportError: () => void;
 }
 
-export default function ExportMenu({ map, isOpen, onToggle, onClose, onImport, onExportError }: ExportMenuProps) {
-  const fileInputRef = useRef<HTMLInputElement>(null);
-
-  const handleExportJSON = () => {
-    const content = JSON.stringify(map, null, 2);
-    downloadFile(content, `${toFilename(map.name)}.json`, 'application/json');
-    onClose();
-  };
-
+export default function ExportMenu({ isOpen, onToggle, onClose, ...actions }: ExportMenuProps) {
   return (
-    <>
-      <div className="relative">
-        <button
-          onClick={onToggle}
-          className="px-3 py-1.5 bg-slate-800 hover:bg-slate-900 text-white rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer shadow-sm"
-        >
-          <Download size={14} />
-          <span>Exportar</span>
-        </button>
+    <div className="relative">
+      <button
+        type="button"
+        onClick={onToggle}
+        aria-label="Exportar"
+        aria-expanded={isOpen}
+        title="Exportar ou importar"
+        className="h-9 min-w-9 px-2.5 bg-slate-800 hover:bg-slate-900 text-white rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer shadow-sm"
+      >
+        <Download size={16} />
+        <span className="hidden @2xl:inline">Exportar</span>
+      </button>
 
-        {isOpen && (
-          <>
-            <div className="fixed inset-0 z-40" onClick={onClose} />
-            <div className="absolute right-0 mt-2 w-48 bg-white border border-slate-200 rounded-xl shadow-xl py-1.5 z-50 animate-scale-up">
-              <button
-                onClick={() => {
-                  exportToPNG(map).catch(onExportError);
-                  onClose();
-                }}
-                className="w-full text-left px-4 py-2 text-slate-700 hover:bg-slate-50 text-xs font-medium flex items-center gap-2"
-              >
-                <span className="w-2 h-2 rounded-full bg-emerald-500" />
-                Baixar como Imagem PNG
-              </button>
-              <button
-                onClick={() => {
-                  exportToSVG(map);
-                  onClose();
-                }}
-                className="w-full text-left px-4 py-2 text-slate-700 hover:bg-slate-50 text-xs font-medium flex items-center gap-2"
-              >
-                <span className="w-2 h-2 rounded-full bg-blue-500" />
-                Baixar como Vetor SVG
-              </button>
-              <button
-                onClick={handleExportJSON}
-                className="w-full text-left px-4 py-2 text-slate-700 hover:bg-slate-50 text-xs font-medium flex items-center gap-2"
-              >
-                <span className="w-2 h-2 rounded-full bg-purple-500" />
-                Salvar Backup (.JSON)
-              </button>
-              <div className="h-px bg-slate-100 my-1" />
-              <button
-                onClick={() => {
-                  fileInputRef.current?.click();
-                  onClose();
-                }}
-                className="w-full text-left px-4 py-2 text-indigo-600 hover:bg-indigo-50 text-xs font-semibold flex items-center gap-2"
-              >
-                <Upload size={12} />
-                Importar Backup
-              </button>
-            </div>
-          </>
-        )}
-      </div>
-
-      {/* Hidden file input for import */}
-      <input
-        type="file"
-        ref={fileInputRef}
-        onChange={onImport}
-        accept=".json"
-        className="hidden"
-      />
-    </>
+      {isOpen && (
+        <div data-popover>
+          <div className="fixed inset-0 z-40" onClick={onClose} />
+          <div className="absolute right-0 mt-2 w-60 bg-white border border-slate-200 rounded-xl shadow-xl py-1.5 z-50 animate-scale-up">
+            <FileActions {...actions} onDone={onClose} />
+          </div>
+        </div>
+      )}
+    </div>
   );
 }

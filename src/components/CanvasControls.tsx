@@ -1,73 +1,33 @@
 import React from 'react';
-import { Maximize, Minus, Plus } from 'lucide-react';
-import { MindMap } from '../types';
+import { Maximize } from 'lucide-react';
+import { LineTypeControl, LineTypeControlProps, ZoomControl, ZoomControlProps } from './MapControls';
 
-interface CanvasControlsProps {
-  lineType: MindMap['lineType'];
-  zoom: number;
-  onChangeLineType: (type: MindMap['lineType']) => void;
+interface CanvasControlsProps extends LineTypeControlProps, ZoomControlProps {
   onFit: () => void;
-  onZoomIn: () => void;
-  onZoomOut: () => void;
 }
 
-export default function CanvasControls({
-  lineType,
-  zoom,
-  onChangeLineType,
-  onFit,
-  onZoomIn,
-  onZoomOut,
-}: CanvasControlsProps) {
-  return (
-    <div className="absolute left-4 bottom-4 flex flex-col gap-2 z-20 pointer-events-auto">
-      {/* Connection Line Style Toggler */}
-      <div className="bg-white/90 backdrop-blur border border-slate-200 rounded-xl p-1.5 shadow-md flex items-center gap-1">
-        <span className="text-[10px] text-slate-400 font-bold px-1.5 uppercase">Linhas:</span>
-        {(['curved', 'straight', 'orthogonal'] as const).map((style) => (
-          <button
-            key={`line-style-${style}`}
-            onClick={() => onChangeLineType(style)}
-            className={`px-2 py-1 text-[10px] font-bold rounded-lg transition-all cursor-pointer ${
-              lineType === style
-                ? 'bg-slate-800 text-white shadow-sm'
-                : 'text-slate-600 hover:bg-slate-100'
-            }`}
-          >
-            {style === 'curved' ? 'Curva' : style === 'straight' ? 'Reta' : 'Grade'}
-          </button>
-        ))}
-      </div>
+const boxStyle = 'bg-white border border-slate-200 rounded-xl shadow-md';
 
-      {/* Fit and zoom */}
+/** Floating controls of the canvas. In a phone they are in the bottom bar and the "mais" menu. */
+export default function CanvasControls({ lineType, onChangeLineType, onFit, ...zoom }: CanvasControlsProps) {
+  return (
+    <div className="absolute left-4 bottom-4 hidden md:flex flex-col items-start gap-2 z-20">
+      <div className={`${boxStyle} p-1 flex items-center gap-1`}>
+        <span className="text-xs text-slate-500 font-semibold px-1.5">Linhas</span>
+        <LineTypeControl lineType={lineType} onChangeLineType={onChangeLineType} />
+      </div>
       <div className="flex items-center gap-1.5">
         <button
+          type="button"
           onClick={onFit}
-          className="bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 p-2.5 rounded-xl shadow-md transition-all cursor-pointer flex items-center justify-center gap-1.5 text-xs font-semibold leading-4"
+          className={`${boxStyle} h-9.5 px-3 text-slate-700 hover:bg-slate-50 transition-colors cursor-pointer flex items-center gap-1.5 text-xs font-semibold`}
           title="Mostrar o mapa inteiro"
         >
           <Maximize size={16} />
           Ajustar
         </button>
-
-        <div className="bg-white border border-slate-200 text-slate-700 rounded-xl shadow-md flex items-center divide-x divide-slate-100">
-          <button
-            onClick={onZoomOut}
-            className="p-2.5 hover:bg-slate-50 rounded-l-xl cursor-pointer"
-            title="Diminuir Zoom"
-          >
-            <Minus size={16} />
-          </button>
-          <span className="px-2.5 text-[10px] font-bold font-mono text-slate-500 w-12 text-center">
-            {Math.round(zoom * 100)}%
-          </span>
-          <button
-            onClick={onZoomIn}
-            className="p-2.5 hover:bg-slate-50 rounded-r-xl cursor-pointer"
-            title="Aumentar Zoom"
-          >
-            <Plus size={16} />
-          </button>
+        <div className={boxStyle}>
+          <ZoomControl {...zoom} />
         </div>
       </div>
     </div>

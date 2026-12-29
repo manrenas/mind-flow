@@ -197,7 +197,7 @@ test('a roda move o mapa, Ctrl+roda faz zoom no cursor e os botões no centro', 
   before = await expectFixed(before, pointer);
 
   const centre = { x: area.width / 2, y: area.height / 2 };
-  for (const title of ['Aumentar Zoom', 'Diminuir Zoom']) {
+  for (const title of ['Aumentar zoom', 'Diminuir zoom']) {
     await page.getByTitle(title).click();
     before = await expectFixed(before, centre);
   }
@@ -244,7 +244,7 @@ test('o menu do tópico não muda de tamanho com o zoom nem sai do ecrã', async
   const sizes = await expectMenuInside(page);
   expect(sizes).toHaveLength(4);
 
-  for (const title of ['Diminuir Zoom', 'Aumentar Zoom']) {
+  for (const title of ['Diminuir zoom', 'Aumentar zoom']) {
     const before = (await readView(page)).zoom;
     for (let i = 0; i < 12; i++) await page.getByTitle(title).click();
     expect((await readView(page)).zoom).not.toBeCloseTo(before);

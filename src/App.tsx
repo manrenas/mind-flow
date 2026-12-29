@@ -16,6 +16,7 @@ import HelpModal from './components/HelpModal';
 import LoadingScreen from './components/LoadingScreen';
 import MapsSidebar from './components/MapsSidebar';
 import MindMapCanvas from './components/MindMapCanvas';
+import MoreMenu from './components/MoreMenu';
 import NodeDetailsPanel from './components/NodeDetailsPanel';
 import NoSpaceScreen from './components/NoSpaceScreen';
 import Notices from './components/Notices';
@@ -58,6 +59,8 @@ export default function App() {
   const [editingNodeText, setEditingNodeText] = useState('');
   const [isHelpOpen, setIsHelpOpen] = useState(false);
   const [isExportDropdownOpen, setIsExportDropdownOpen] = useState(false);
+  const [isMoreMenuOpen, setIsMoreMenuOpen] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const clearSelection = () => {
     setSelectedNodeId(null);
@@ -179,6 +182,8 @@ export default function App() {
       setIsEditingTextModalOpen(false);
     } else if (isExportDropdownOpen) {
       setIsExportDropdownOpen(false);
+    } else if (isMoreMenuOpen) {
+      setIsMoreMenuOpen(false);
     } else if (isRightPanelOpen) {
       clearSelection();
     } else if (isLeftSidebarOpen) {
@@ -208,6 +213,20 @@ export default function App() {
 
   const selectedNode = activeMap.nodes.find(n => n.id === selectedNodeId);
 
+  const fileActions = {
+    map: activeMap,
+    onImport: () => fileInputRef.current?.click(),
+    onExportError: () =>
+      notify({ tone: 'error', text: 'Não foi possível exportar a imagem PNG. Experimenta exportar em SVG.' }),
+  };
+  const mapControls = {
+    lineType: activeMap.lineType,
+    onChangeLineType: setLineType,
+    zoom: viewport.zoom,
+    onZoomIn: () => zoomFromCentre(ZOOM_STEP),
+    onZoomOut: () => zoomFromCentre(1 / ZOOM_STEP),
+  };
+
   return (
     <div className="flex w-full h-dvh overflow-hidden bg-slate-50 relative antialiased">
       
@@ -235,7 +254,7 @@ export default function App() {
       )}
 
       {/* 2. MAIN APPLICATION WORKSPACE */}
-      <div className="flex-1 flex flex-col h-full overflow-hidden relative">
+      <div className="@container flex-1 min-w-0 flex flex-col h-full overflow-hidden relative">
         
         {/* HEADER TOOLBAR (Top bar - mimicking an Android layout) */}
         <Header
@@ -251,15 +270,21 @@ export default function App() {
           onOrganize={handleAutoLayout}
           onOpenHelp={() => setIsHelpOpen(true)}
         >
-          <ExportMenu
-            map={activeMap}
-            isOpen={isExportDropdownOpen}
-            onToggle={() => setIsExportDropdownOpen(!isExportDropdownOpen)}
-            onClose={() => setIsExportDropdownOpen(false)}
-            onImport={handleImportJSON}
-            onExportError={() =>
-              notify({ tone: 'error', text: 'Não foi possível exportar a imagem PNG. Experimenta exportar em SVG.' })
-            }
+          <div className="hidden md:block">
+            <ExportMenu
+              {...fileActions}
+              isOpen={isExportDropdownOpen}
+              onToggle={() => setIsExportDropdownOpen(!isExportDropdownOpen)}
+              onClose={() => setIsExportDropdownOpen(false)}
+            />
+          </div>
+          <MoreMenu
+            {...fileActions}
+            {...mapControls}
+            isOpen={isMoreMenuOpen}
+            onToggle={() => setIsMoreMenuOpen(!isMoreMenuOpen)}
+            onClose={() => setIsMoreMenuOpen(false)}
+            onOpenHelp={() => setIsHelpOpen(true)}
           />
         </Header>
 
@@ -294,14 +319,7 @@ export default function App() {
           )}
 
           {/* CANVAS FLOATING OVERLAY UI CONTROLS */}
-          <CanvasControls
-            lineType={activeMap.lineType}
-            zoom={viewport.zoom}
-            onChangeLineType={setLineType}
-            onFit={() => showWholeMap(activeMap.nodes)}
-            onZoomIn={() => zoomFromCentre(ZOOM_STEP)}
-            onZoomOut={() => zoomFromCentre(1 / ZOOM_STEP)}
-          />
+          <CanvasControls {...mapControls} onFit={() => showWholeMap(activeMap.nodes)} />
 
           {/* Active node property Quick Editor drawer overlay (on select) */}
           {!selectedNodeId && (
@@ -365,6 +383,9 @@ export default function App() {
 
       {/* 5. DIALOG: COMO USAR (HELP GUIDE) */}
       {isHelpOpen && <HelpModal onClose={() => setIsHelpOpen(false)} />}
+
+      {/* Outside the menus, which close before the file is chosen */}
+      <input ref={fileInputRef} type="file" accept=".json" onChange={handleImportJSON} className="hidden" />
 
       <Notices notices={notices} onDismiss={dismiss} />
     </div>
