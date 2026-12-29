@@ -8,6 +8,8 @@ import { MindMapNode } from '../types';
 export const FONT_FAMILY = '"Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif';
 
 const MAX_TEXT_WIDTH = 200;
+/** A word that does not fit in the usual width makes its topic wider, up to here, before being broken */
+const MAX_WORD_WIDTH = 320;
 const LINE_HEIGHT = 1.5;
 const CIRCLE_MIN_DIAMETER = 96;
 const CIRCLE_PADDING = 6;
@@ -117,11 +119,14 @@ function compute(topic: TopicStyle): TopicSize {
     const lineWidths = lines.map(widthOf);
     return { lines, lineWidths, textWidth: Math.max(...lineWidths), textHeight: lines.length * lineHeight };
   };
+  const longestWord = Math.max(0, ...paragraphs.flatMap(p => p.match(/\S+/g) ?? []).map(widthOf));
+  const isWide = longestWord > MAX_TEXT_WIDTH;
+  const maxTextWidth = isWide ? Math.min(longestWord, MAX_WORD_WIDTH) : MAX_TEXT_WIDTH;
   const common = { lineHeight, baseline: (lineHeight - ascent - descent) / 2 + ascent };
 
   if (topic.shape === 'circle') {
     // Try a few line widths and keep the one that gives the smallest circle
-    const options = CIRCLE_TEXT_WIDTHS.map(maxWidth => {
+    const options = (isWide ? [maxTextWidth] : CIRCLE_TEXT_WIDTHS).map(maxWidth => {
       const text = layOutText(maxWidth);
       return { text, diagonal: Math.hypot(text.textWidth, text.textHeight) };
     });
@@ -135,7 +140,7 @@ function compute(topic: TopicStyle): TopicSize {
   }
 
   const shape = SHAPES[topic.shape] ?? ROUNDED;
-  const { lines, lineWidths, textWidth, textHeight } = layOutText(MAX_TEXT_WIDTH);
+  const { lines, lineWidths, textWidth, textHeight } = layOutText(maxTextWidth);
   const insetY = shape.paddingY + shape.borderWidth;
   const height = ceilToEven(textHeight + 2 * insetY);
 

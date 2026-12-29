@@ -24,6 +24,47 @@ describe('measureTopic', () => {
   });
 });
 
+describe('palavras compridas', () => {
+  // Nos testes, cada letra mede 0,6 × o tamanho da letra
+  const measure = (text: string, props = {}) => measureTopic(makeTopic('a', null, { text, fontSize: 20, ...props }));
+  const shapes = ['rounded', 'rectangle', 'pill', 'cloud', 'circle'] as const;
+
+  it('uma palavra que não cabe em 200 px alarga o tópico, em todos os formatos', () => {
+    for (const shape of shapes) {
+      const { lines, lineWidths, width } = measure('O Desenvolvimentoso já', { shape }); // 17 letras: 204 px
+      expect(lines).toContain('Desenvolvimentoso');
+      expect(width).toBeGreaterThan(Math.max(...lineWidths));
+    }
+  });
+
+  it('só alarga até 320 px, e depois parte a palavra', () => {
+    expect(measure('x'.repeat(26)).lines).toEqual(['x'.repeat(26)]); // 312 px
+    expect(measure('x'.repeat(27)).lines).toEqual(['x'.repeat(26), 'x']); // 324 px
+    for (const shape of shapes) {
+      expect(Math.max(...measure('x'.repeat(300), { shape }).lineWidths)).toBeLessThanOrEqual(320);
+    }
+  });
+
+  it('os tópicos sem palavras compridas ficam exatamente com o mesmo tamanho', () => {
+    const texts = ['Sim', 'Análise de concorrentes 📊', 'Um tópico com texto suficiente para ocupar várias linhas dentro da mesma caixa', 'um\n\ntrês', 'x'.repeat(16)];
+    const sizes = shapes.map(shape =>
+      texts.flatMap(text => [11, 13, 20].map(fontSize => {
+        const { width, height, lines } = measure(text, { shape, fontSize });
+        return `${width}x${height}/${lines.length}`;
+      })).join(' ')
+    );
+    expect(sizes).toMatchInlineSnapshot(`
+      [
+        "120x46/1 120x48/1 120x58/1 216x46/1 224x68/2 224x88/2 242x78/3 224x106/4 236x208/6 120x78/3 120x88/3 120x118/3 150x46/1 170x48/1 236x58/1",
+        "120x46/1 120x48/1 120x58/1 216x46/1 224x68/2 224x88/2 242x78/3 224x106/4 236x208/6 120x78/3 120x88/3 120x118/3 150x46/1 170x48/1 236x58/1",
+        "120x46/1 120x48/1 120x58/1 224x46/1 232x68/2 232x88/2 250x78/3 232x106/4 304x208/6 120x78/3 120x88/3 120x118/3 158x46/1 178x48/1 244x58/1",
+        "130x56/1 130x58/1 130x68/1 226x56/1 234x78/2 234x98/2 252x88/3 234x116/4 246x218/6 130x88/3 130x98/3 130x128/3 160x56/1 180x58/1 246x68/1",
+        "96x96/1 96x96/1 96x96/1 110x110/3 114x114/3 176x176/3 162x162/6 188x188/7 278x278/7 96x96/3 96x96/3 118x118/3 102x102/2 104x104/2 132x132/3",
+      ]
+    `);
+  });
+});
+
 describe('getConnectorPath', () => {
   it('sai da borda do pai e chega à borda do filho', () => {
     const parent = makeTopic('a', null);
