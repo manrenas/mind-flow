@@ -12,7 +12,7 @@ const boxStyle = 'bg-white border border-slate-200 rounded-xl shadow-md';
 /** Floating controls of the canvas. In a phone they are in the bottom bar and the "mais" menu. */
 export default function CanvasControls({ ref, lineType, onChangeLineType, onFit, ...zoom }: CanvasControlsProps) {
   return (
-    <div ref={ref} className="absolute left-4 bottom-4 hidden md:flex flex-col items-start gap-2 z-20">
+    <div ref={ref} className="absolute left-4 bottom-4 hidden desk:flex flex-col items-start gap-2 z-20">
       <div className={`${boxStyle} p-1 flex items-center gap-1`}>
         <span className="text-xs text-slate-500 font-semibold px-1.5">Linhas</span>
         <LineTypeControl lineType={lineType} onChangeLineType={onChangeLineType} />

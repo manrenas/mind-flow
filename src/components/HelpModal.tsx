@@ -19,9 +19,9 @@ export default function HelpModal({ onClose }: { onClose: () => void }) {
         className="absolute inset-0 bg-slate-950/60 backdrop-blur-sm" 
         onClick={onClose}
       />
-      <div className="bg-white rounded-3xl w-full max-w-md shadow-2xl overflow-hidden relative z-10 border border-slate-200 animate-scale-up">
+      <div className="bg-white rounded-3xl w-full max-w-md max-h-[calc(100dvh-2rem)] flex flex-col shadow-2xl overflow-hidden relative z-10 border border-slate-200 animate-scale-up">
         
-        <div className="px-6 py-5 border-b border-slate-100 flex justify-between items-center bg-indigo-50/50">
+        <div className="shrink-0 px-6 py-5 lying:py-2 border-b border-slate-100 flex justify-between items-center bg-indigo-50/50">
           <h3 className="font-bold text-slate-800 text-base flex items-center gap-2">
             <HelpCircle size={18} className="text-indigo-600" />
             Como usar o Mind Flow 🧠
@@ -37,7 +37,7 @@ export default function HelpModal({ onClose }: { onClose: () => void }) {
           </button>
         </div>
 
-        <div className="p-6 space-y-5 text-sm text-slate-600 leading-relaxed max-h-[60dvh] overflow-y-auto">
+        <div className="p-6 space-y-5 text-sm text-slate-600 leading-relaxed overflow-y-auto">
           <Topic title="Mover e ampliar">
             <p>
               Arrasta o fundo para mover o mapa, ou usa a roda do rato ou dois dedos no trackpad. Para ampliar, usa <Key>Ctrl/Cmd</Key> com a roda, ou afasta dois dedos. O botão <strong>Ajustar</strong> mostra o mapa inteiro.
@@ -73,7 +73,7 @@ export default function HelpModal({ onClose }: { onClose: () => void }) {
           </Topic>
         </div>
 
-        <div className="px-6 py-4 bg-slate-50 border-t border-slate-100 flex items-center justify-between gap-3">
+        <div className="shrink-0 px-6 py-4 lying:py-2 bg-slate-50 border-t border-slate-100 flex items-center justify-between gap-3">
           <span className="text-xs text-slate-400">
             Desenvolvido por <span className="font-semibold text-slate-600">Renato Rocha</span>
           </span>

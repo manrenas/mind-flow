@@ -86,9 +86,9 @@ export default function NodeDetailsPanel({ node, onUpdateNode, onClose }: NodeDe
   return (
     <aside
       aria-label="Estilo do tópico"
-      className="shrink-0 z-40 h-[50dvh] md:h-full md:w-80 flex flex-col bg-white text-slate-800 border-t md:border-t-0 md:border-l border-slate-200 shadow-xl animate-fade-in"
+      className="shrink-0 z-40 h-[50dvh] desk:h-full desk:w-80 lying:h-full lying:w-80 flex flex-col bg-white text-slate-800 border-t desk:border-t-0 desk:border-l lying:border-t-0 lying:border-l border-slate-200 shadow-xl animate-fade-in"
     >
-      <div className="shrink-0 flex items-center gap-2 pl-4 pr-1.5 py-1 md:py-2.5 border-b border-slate-200">
+      <div className="shrink-0 flex items-center gap-2 pl-4 pr-1.5 py-1 desk:py-2.5 border-b border-slate-200">
         <Palette size={18} className="text-indigo-600 shrink-0" />
         <h2 className="flex-1 font-semibold text-sm truncate">Estilo do tópico</h2>
         <button
@@ -206,7 +206,7 @@ export default function NodeDetailsPanel({ node, onUpdateNode, onClose }: NodeDe
                   type="button"
                   aria-pressed={(node.lineStyle || 'solid') === id}
                   onClick={() => onUpdateNode({ lineStyle: id })}
-                  className={`flex-1 max-md:px-1 ${choice((node.lineStyle || 'solid') === id)}`}
+                  className={`flex-1 phone:px-1 ${choice((node.lineStyle || 'solid') === id)}`}
                 >
                   {label}
                 </button>

@@ -4,7 +4,12 @@ import { makeTopic } from '../src/utils/testMaps';
 const NAME = 'Planeamento completo do segundo semestre de Biologia e Química'.slice(0, 60);
 const SIZES = [
   [320, 568], [360, 740], [390, 780], [430, 932], [768, 1024], [1024, 768], [1280, 800],
+  // Telemóveis deitados
+  [667, 375], [844, 390], [932, 430],
 ] as const;
+/** Estreito ou baixo: a disposição de telemóvel */
+const isPhone = (width: number, height: number) => width < 768 || height < 500;
+const isLying = (width: number, height: number) => width >= 600 && height < 500;
 
 const more = (page: Page) => page.getByRole('button', { name: 'Mais opções' });
 const panel = (page: Page) => page.getByRole('complementary', { name: 'Estilo do tópico' });
@@ -45,8 +50,8 @@ const STATES: Record<string, (page: Page) => Promise<Locator | null>> = {
     return page.getByRole('slider').first();
   },
   'com o menu "mais"': async page => {
-    const isPhone = page.viewportSize()!.width < 768;
-    await (isPhone ? more(page) : page.getByRole('button', { name: 'Exportar' })).click();
+    const { width, height } = page.viewportSize()!;
+    await (isPhone(width, height) ? more(page) : page.getByRole('button', { name: 'Exportar' })).click();
     return page.getByRole('button', { name: /PNG/ });
   },
   'com a lista de mapas': async page => {
@@ -75,7 +80,7 @@ const readBoxes = (page: Page, selector: string) =>
 
 for (const [width, height] of SIZES) {
   for (const [state, open] of Object.entries(STATES)) {
-    test(`a ${width} px, ${state}, nada no topo nem na barra se sobrepõe ou sai do ecrã`, async ({ page }) => {
+    test(`a ${width}×${height} px, ${state}, nada no topo nem na barra se sobrepõe ou sai do ecrã`, async ({ page }) => {
       await openApp(page, width, height);
       const opened = await open(page);
       if (opened) await expect(opened).toBeVisible();
@@ -84,7 +89,7 @@ for (const [width, height] of SIZES) {
       const boxes = await readBoxes(page, 'header, nav[aria-label="Ações do mapa"]');
       expect(boxes.length).toBeGreaterThanOrEqual(3);
       // No telemóvel, o painel de estilo fica no lugar da barra
-      await expect(bar(page)).toBeVisible({ visible: width < 768 && state !== 'com o painel de estilo' });
+      await expect(bar(page)).toBeVisible({ visible: isPhone(width, height) && state !== 'com o painel de estilo' });
       const wrong = boxes.flatMap((a, i) => [
         ...(a.left < 0 || a.top < 0 || a.right > width || a.bottom > height ? [`${a.name} sai do ecrã`] : []),
         ...boxes
@@ -102,9 +107,24 @@ for (const [width, height] of SIZES) {
           .map(el => el.getAttribute('aria-label') || el.textContent), width);
       expect(wide).toEqual([]);
 
+      // Os botões e os títulos do que se abriu cabem também na altura, ou deslizam até lá
+      const cut = await page.locator('body').evaluate((body, h) =>
+        [...body.querySelectorAll('button, h2, h3')]
+          .filter(el => !el.closest('#mindmap-main-canvas') && el.checkVisibility())
+          .filter(el => {
+            const box = el.getBoundingClientRect();
+            if (box.top >= -0.5 && box.bottom <= h + 0.5) return false;
+            for (let p = el.parentElement; p; p = p.parentElement) {
+              if (/auto|scroll/.test(getComputedStyle(p).overflowY) && p.scrollHeight > p.clientHeight) return false;
+            }
+            return true;
+          })
+          .map(el => el.getAttribute('aria-label') || el.textContent), height);
+      expect(cut).toEqual([]);
+
       // O nome fica com espaço para se ler
       const name = (await page.locator('header input[type=text]').boundingBox())!;
-      expect(name.width).toBeGreaterThan(state === 'com o painel de estilo' || width >= 768 ? 60 : 150);
+      expect(name.width).toBeGreaterThan(state === 'com o painel de estilo' || !isPhone(width, height) ? 60 : 150);
     });
   }
 }
@@ -112,12 +132,14 @@ for (const [width, height] of SIZES) {
 const bar = (page: Page) => page.getByRole('navigation', { name: 'Ações do mapa' });
 
 test.describe('barra inferior', () => {
-  test('só existe abaixo de 768 px, encostada ao fundo do ecrã', async ({ page }) => {
+  test('só existe em ecrãs estreitos ou baixos, encostada ao fundo do ecrã', async ({ page }) => {
     await openApp(page, 390, 780);
     const names = await bar(page).getByRole('button').allTextContents();
     expect(names).toEqual(['Desfazer', 'Refazer', 'Adicionar', 'Organizar', 'Ajustar']);
     const box = (await bar(page).boundingBox())!;
     expect(box.y + box.height).toBe(780);
+    await page.setViewportSize({ width: 844, height: 390 });
+    await expect(bar(page)).toBeInViewport({ ratio: 1 });
     await page.setViewportSize({ width: 768, height: 1024 });
     await expect(bar(page)).toBeHidden();
   });
@@ -169,7 +191,7 @@ test('o menu "mais" tem exportar, importar, tipo de linha, zoom e ajuda', async 
   await expect(menu).toHaveCount(0);
 });
 
-for (const [width, height] of [[320, 568], [390, 780], [667, 375], [1280, 800]] as const) {
+for (const [width, height] of [[320, 568], [390, 780], [667, 375], [844, 390], [1280, 800]] as const) {
   test(`a ${width}×${height}, nada tapa o mapa ajustado nem o menu do tópico, e não sobra espaço`, async ({ page }) => {
     await openApp(page, width, height);
     // Um mapa alto, para a altura ser o que limita
@@ -179,13 +201,13 @@ for (const [width, height] of [[320, 568], [390, 780], [667, 375], [1280, 800]] 
       localStorage.setItem('mind_flow:map:m', JSON.stringify(record));
     });
     await page.reload();
-    const isPhone = width < 768;
-    const fit = isPhone ? bar(page).getByRole('button', { name: 'Ajustar' }) : page.getByTitle('Mostrar o mapa inteiro');
+    const isOnPhone = isPhone(width, height);
+    const fit = isOnPhone ? bar(page).getByRole('button', { name: 'Ajustar' }) : page.getByTitle('Mostrar o mapa inteiro');
     await fit.click();
 
     const main = (await page.locator('main').boundingBox())!;
-    const controls = isPhone ? main.y + main.height : (await page.getByText('Linhas', { exact: true }).locator('..').boundingBox())!.y;
-    if (isPhone) expect(controls).toBeCloseTo((await bar(page).boundingBox())!.y, 0);
+    const controls = isOnPhone ? main.y + main.height : (await page.getByText('Linhas', { exact: true }).locator('..').boundingBox())!.y;
+    if (isOnPhone) expect(controls).toBeCloseTo((await bar(page).boundingBox())!.y, 0);
     const boxes = await page.locator('.mind-map-node').evaluateAll(all => all.map(n => n.getBoundingClientRect().toJSON()));
     const top = Math.min(...boxes.map(b => b.top));
     const bottom = Math.max(...boxes.map(b => b.bottom));
@@ -204,23 +226,25 @@ for (const [width, height] of [[320, 568], [390, 780], [667, 375], [1280, 800]] 
 }
 
 test.describe('painel de estilo no telemóvel', () => {
-  for (const [width, height] of [[320, 568], [360, 740], [390, 780], [667, 375]] as const) {
-    test(`a ${width}×${height}, ocupa até metade da altura e o tópico fica à vista`, async ({ page }) => {
+  for (const [width, height] of [[320, 568], [360, 740], [390, 780], [667, 375], [844, 390]] as const) {
+    test(`a ${width}×${height}, ocupa até metade do ecrã e o tópico fica à vista`, async ({ page }) => {
       await openApp(page, width, height);
       for (const id of ['a', 'd', 'raiz']) {
         await bar(page).getByRole('button', { name: 'Ajustar' }).click();
         await openPanel(page, id);
         await page.waitForTimeout(300);
         const box = (await panel(page).boundingBox())!;
-        expect(box.height).toBeLessThanOrEqual(height / 2 + 0.5);
+        // Por baixo do mapa ou, deitado, ao lado
+        if (isLying(width, height)) expect(box.width).toBeLessThanOrEqual(width / 2);
+        else expect(box.height).toBeLessThanOrEqual(height / 2 + 0.5);
         expect(box.y + box.height).toBeCloseTo(height, 0);
         const expectVisible = async () => {
           const topic = (await page.locator(`#node-${id}`).boundingBox())!;
           const main = (await page.locator('main').boundingBox())!;
           expect(topic.y).toBeGreaterThanOrEqual(main.y);
-          expect(topic.y + topic.height).toBeLessThanOrEqual(box.y);
+          expect(topic.y + topic.height).toBeLessThanOrEqual(main.y + main.height);
           expect(topic.x).toBeGreaterThanOrEqual(0);
-          expect(topic.x + topic.width).toBeLessThanOrEqual(width);
+          expect(topic.x + topic.width).toBeLessThanOrEqual(main.x + main.width);
         };
         await expectVisible();
         // Continua à vista quando cresce, e nada o desfoca nem recebe o toque por ele
@@ -265,7 +289,7 @@ const SCREENS: typeof STATES = {
 test.describe('em ecrãs táteis', () => {
   test.use({ hasTouch: true });
 
-  for (const [width, height] of [[320, 568], [820, 1180]] as const) {
+  for (const [width, height] of [[320, 568], [820, 1180], [844, 390]] as const) {
     for (const [state, open] of Object.entries(SCREENS)) {
       test(`a ${width} px, ${state}: alvos de 44 px, letra de 12 px e nomes nos botões de ícone`, async ({ page }) => {
         await openApp(page, width, height);

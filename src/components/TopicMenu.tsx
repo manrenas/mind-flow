@@ -63,7 +63,7 @@ export default function TopicMenu({ topic, isHiddenInPhone, viewport, getScreen,
     <div
       ref={menuRef}
       className={`node-action-menu absolute z-20 flex items-center bg-white border border-slate-200 shadow-xl rounded-full px-2 py-1.5 gap-1.5 ${
-        isHiddenInPhone ? 'max-md:hidden' : ''
+        isHiddenInPhone ? 'phone:hidden' : ''
       }`}
       onPointerDown={stopPointer}
       onPointerUp={stopPointer}

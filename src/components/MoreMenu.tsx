@@ -24,7 +24,7 @@ export default function MoreMenu({
   ...files
 }: MoreMenuProps) {
   return (
-    <div className="relative md:hidden">
+    <div className="relative desk:hidden">
       <button
         type="button"
         onClick={onToggle}

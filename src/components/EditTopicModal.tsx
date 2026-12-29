@@ -22,10 +22,10 @@ export default function EditTopicModal({ text, isNew, onChangeText, onSave, onCl
         className="absolute inset-0 bg-slate-950/60 backdrop-blur-sm" 
         onClick={onClose}
       />
-      <div className="bg-white rounded-3xl w-full max-w-md shadow-2xl overflow-hidden relative z-10 border border-slate-200 animate-scale-up">
+      <div className="bg-white rounded-3xl w-full max-w-md max-h-[calc(100dvh-2rem)] flex flex-col shadow-2xl overflow-hidden relative z-10 border border-slate-200 animate-scale-up">
         
         {/* Modal Header */}
-        <div className="px-6 py-4 border-b border-slate-100 flex justify-between items-center bg-indigo-50/50">
+        <div className="shrink-0 px-6 py-4 lying:py-1 border-b border-slate-100 flex justify-between items-center bg-indigo-50/50">
           <h3 className="font-bold text-slate-800 text-base flex items-center gap-2">
             <FileText size={18} className="text-indigo-600" />
             Editar texto do tópico
@@ -42,7 +42,7 @@ export default function EditTopicModal({ text, isNew, onChangeText, onSave, onCl
         </div>
 
         {/* Modal Body */}
-        <div className="p-6 space-y-4">
+        <div className="p-6 lying:py-3 space-y-4 overflow-y-auto">
           <textarea
             value={text}
             onChange={(e) => onChangeText(e.target.value)}
@@ -81,7 +81,7 @@ export default function EditTopicModal({ text, isNew, onChangeText, onSave, onCl
         </div>
 
         {/* Modal Footer */}
-        <div className="px-6 py-4 bg-slate-50 border-t border-slate-100 flex justify-end gap-2.5">
+        <div className="shrink-0 px-6 py-4 lying:py-2 bg-slate-50 border-t border-slate-100 flex justify-end gap-2.5">
           <button
             onClick={onClose}
             className="px-4 py-2 text-slate-500 hover:text-slate-700 font-semibold text-xs hover:bg-slate-100 rounded-xl transition-all cursor-pointer"

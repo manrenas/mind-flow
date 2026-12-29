@@ -49,9 +49,9 @@ export default function MapsSidebar({
   };
 
   return (
-    <div className="flex flex-col h-full bg-slate-900 text-slate-100 shadow-2xl border-r border-slate-800">
+    <div className="flex flex-col h-full pl-[env(safe-area-inset-left)] bg-slate-900 text-slate-100 shadow-2xl border-r border-slate-800">
       {/* Header */}
-      <div className="p-5 border-b border-slate-800 flex items-center justify-between">
+      <div className="p-5 lying:py-2 border-b border-slate-800 flex items-center justify-between">
         <div className="flex items-center gap-2.5">
           <div className="p-2 bg-indigo-600 rounded-xl text-white">
             <Folder size={20} />
@@ -140,7 +140,7 @@ export default function MapsSidebar({
                     <span className="truncate">{formatDate(map.updatedAt)}</span>
                   </div>
 
-                  <div className="flex items-center gap-1.5 any-pointer-fine:md:opacity-0 any-pointer-coarse:opacity-100! group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity">
+                  <div className="flex items-center gap-1.5 any-pointer-fine:desk:opacity-0 any-pointer-coarse:opacity-100! group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity">
                     <button
                       onClick={(e) => {
                         e.stopPropagation();
@@ -204,7 +204,7 @@ export default function MapsSidebar({
       </div>
 
       {/* Footer Info */}
-      <div className="p-4 border-t border-slate-800 bg-slate-950/40 text-center space-y-1">
+      <div className="lying:hidden p-4 border-t border-slate-800 bg-slate-950/40 text-center space-y-1">
         <span className="text-xs text-slate-500 font-medium tracking-wider uppercase block">
           Mind Flow v1.0.2
         </span>

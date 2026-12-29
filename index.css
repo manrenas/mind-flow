@@ -1,6 +1,24 @@
 @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap');
 @import "tailwindcss";
 
+/* Layouts. A phone on its side is wide but has no height to spare, so it also counts as one */
+@custom-variant desk {
+  @media (width >= 48rem) and (height >= 500px) {
+    @slot;
+  }
+}
+@custom-variant phone {
+  @media (width < 48rem), (height < 500px) {
+    @slot;
+  }
+}
+/* Comes after `phone`, to be able to change it */
+@custom-variant lying {
+  @media (width >= 600px) and (height < 500px) {
+    @slot;
+  }
+}
+
 @theme {
   --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;

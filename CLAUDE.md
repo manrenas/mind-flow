@@ -14,11 +14,11 @@ App web para criar e organizar mapas mentais, sem conta nem servidor. É um site
 
 - `src/App.tsx`: liga os hooks aos componentes e guarda o estado da interface
 - `src/hooks/`: mapas e gravação (`useMaps`), desfazer/refazer (`useHistory`), teclado (`useShortcuts`), avisos (`useNotices`)
-- `src/components/`: topo, barra inferior e menu "mais" (telemóvel, abaixo de 768 px), menu de exportação, canvas e controlos, painel de estilo, lista de mapas, janelas
+- `src/components/`: topo, barra inferior e menu "mais" (telemóvel), menu de exportação, canvas e controlos, painel de estilo, lista de mapas, janelas
 - `src/utils/`: validação (`parseMap`), armazenamento (`mapStore`) e migração (`migration`) dos mapas, textos dos avisos (`messages`), medição dos tópicos (`measure`), layout, ligações, vista e posição do menu do tópico (`viewport`), fontes, exportação e mapa de exemplo
 - `src/types.ts`: formato dos dados
 - `src/**/*.test.ts`: testes unitários; `e2e/`: testes de browser
-- `index.css`: Tailwind e animações
+- `index.css`: Tailwind, animações e as disposições `desk:`, `phone:` (menos de 768 px de largura ou de 500 de altura) e `lying:` (telemóvel deitado)
 
 ## Regras
 

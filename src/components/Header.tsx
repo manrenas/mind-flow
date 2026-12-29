@@ -38,11 +38,11 @@ export default function Header({
   children,
 }: HeaderProps) {
   return (
-    <header className="h-16 shrink-0 bg-white border-b border-slate-200 px-1.5 md:px-4 flex items-center gap-1 md:gap-3 shadow-sm z-30">
+    <header className="h-16 shrink-0 bg-white border-b border-slate-200 px-1.5 desk:px-4 flex items-center gap-1 desk:gap-3 shadow-sm z-30">
       <button
         type="button"
         onClick={onOpenSidebar}
-        className={`${iconButton} max-md:size-11`}
+        className={`${iconButton} phone:size-11`}
         title="Os meus mapas"
         aria-label="Os meus mapas"
       >
@@ -56,7 +56,7 @@ export default function Header({
             type="text"
             value={mapName}
             onChange={e => onRename(e.target.value)}
-            className="flex-1 min-w-0 w-full truncate font-bold text-slate-800 text-sm md:text-base bg-transparent border-b border-transparent hover:border-slate-300 focus:border-indigo-500 focus:outline-none px-1 rounded"
+            className="flex-1 min-w-0 w-full truncate font-bold text-slate-800 text-sm desk:text-base bg-transparent border-b border-transparent hover:border-slate-300 focus:border-indigo-500 focus:outline-none px-1 rounded"
             placeholder="Nome do mapa"
             title="Mudar o nome do mapa"
             aria-label="Nome do mapa"
@@ -65,15 +65,15 @@ export default function Header({
         {/* The height is fixed, so that a change of state never moves the name */}
         <p data-testid="save-state" className="h-4 px-1 text-xs leading-4 text-slate-500 truncate">
           {isPersistent ? (
-            <span className="max-md:hidden">Guardado automaticamente neste navegador</span>
+            <span className="phone:hidden">Guardado automaticamente neste navegador</span>
           ) : (
             'Nada fica guardado neste navegador'
           )}
         </p>
       </div>
 
-      <div className="flex items-center gap-1 md:gap-1.5 shrink-0">
-        <div className="hidden md:contents">
+      <div className="flex items-center gap-1 desk:gap-1.5 shrink-0">
+        <div className="hidden desk:contents">
           <button type="button" onClick={onUndo} disabled={!canUndo} className={iconButton} title="Desfazer" aria-label="Desfazer">
             <RotateCcw size={18} />
           </button>
@@ -94,7 +94,7 @@ export default function Header({
 
         {children}
 
-        <button type="button" onClick={onOpenHelp} className={`${iconButton} max-md:hidden`} title="Ajuda" aria-label="Ajuda">
+        <button type="button" onClick={onOpenHelp} className={`${iconButton} phone:hidden`} title="Ajuda" aria-label="Ajuda">
           <HelpCircle size={18} />
         </button>
       </div>
