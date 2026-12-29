@@ -83,6 +83,8 @@ for (const [width, height] of SIZES) {
 
       const boxes = await readBoxes(page, 'header, nav[aria-label="Ações do mapa"]');
       expect(boxes.length).toBeGreaterThanOrEqual(3);
+      // No telemóvel, o painel de estilo fica no lugar da barra
+      await expect(bar(page)).toBeVisible({ visible: width < 768 && state !== 'com o painel de estilo' });
       const wrong = boxes.flatMap((a, i) => [
         ...(a.left < 0 || a.top < 0 || a.right > width || a.bottom > height ? [`${a.name} sai do ecrã`] : []),
         ...boxes
@@ -200,3 +202,50 @@ for (const [width, height] of [[320, 568], [390, 780], [667, 375], [1280, 800]] 
     }
   });
 }
+
+test.describe('painel de estilo no telemóvel', () => {
+  for (const [width, height] of [[320, 568], [360, 740], [390, 780], [667, 375]] as const) {
+    test(`a ${width}×${height}, ocupa até metade da altura e o tópico fica à vista`, async ({ page }) => {
+      await openApp(page, width, height);
+      for (const id of ['a', 'd', 'raiz']) {
+        await bar(page).getByRole('button', { name: 'Ajustar' }).click();
+        await openPanel(page, id);
+        await page.waitForTimeout(300);
+        const box = (await panel(page).boundingBox())!;
+        expect(box.height).toBeLessThanOrEqual(height / 2 + 0.5);
+        expect(box.y + box.height).toBeCloseTo(height, 0);
+        const expectVisible = async () => {
+          const topic = (await page.locator(`#node-${id}`).boundingBox())!;
+          const main = (await page.locator('main').boundingBox())!;
+          expect(topic.y).toBeGreaterThanOrEqual(main.y);
+          expect(topic.y + topic.height).toBeLessThanOrEqual(box.y);
+          expect(topic.x).toBeGreaterThanOrEqual(0);
+          expect(topic.x + topic.width).toBeLessThanOrEqual(width);
+        };
+        await expectVisible();
+        // Continua à vista quando cresce, e nada o desfoca nem recebe o toque por ele
+        await panel(page).getByRole('slider').first().fill('24');
+        await expectVisible();
+        await page.locator(`#node-${id}`).click({ trial: true });
+        const blurred = await page.locator('body *').evaluateAll(all =>
+          all.filter(el => el.checkVisibility() && getComputedStyle(el).backdropFilter.includes('blur') && el.clientHeight > 100).length);
+        expect(blurred).toBe(0);
+        await panel(page).getByRole('button', { name: 'Fechar' }).click();
+        await expect(panel(page)).toHaveCount(0);
+      }
+    });
+  }
+
+  test('cada formato mostra a sua forma', async ({ page }) => {
+    await openApp(page, 390, 780);
+    await openPanel(page);
+    const shapes = await panel(page).getByRole('group', { name: 'Formato' }).getByRole('button').evaluateAll(buttons =>
+      buttons.map(b => {
+        const { width, height, borderRadius, borderStyle } = getComputedStyle(b.querySelector('[data-shape]')!);
+        return [width === height, borderRadius, borderStyle].join();
+      })
+    );
+    expect(shapes).toHaveLength(5);
+    expect(new Set(shapes).size).toBe(5);
+  });
+});

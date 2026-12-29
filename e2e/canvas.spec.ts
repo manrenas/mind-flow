@@ -294,7 +294,7 @@ test('aumentar a letra ou o texto e voltar atrás repõe as posições exatas', 
   for (let size = 28; size >= fontSize; size--) await slider.fill(String(size));
   expect(await readPositions(page)).toEqual(start);
 
-  const input = page.getByPlaceholder('Insira o texto...');
+  const input = page.getByPlaceholder('Escreve o texto...');
   const extra = ' com muito mais texto para ocupar várias linhas';
   await input.press('End');
   await input.pressSequentially(extra);

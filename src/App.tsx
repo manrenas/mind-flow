@@ -6,6 +6,7 @@ import { useNotices } from './hooks/useNotices';
 import { useShortcuts } from './hooks/useShortcuts';
 import { onFontsLoaded } from './utils/fonts';
 import { findRoot } from './utils/layout';
+import { measureTopic } from './utils/measure';
 import { fitView, openingView, revealTopic, Screen, ZOOM_STEP, zoomAt } from './utils/viewport';
 import BottomBar from './components/BottomBar';
 import CanvasControls from './components/CanvasControls';
@@ -99,6 +100,26 @@ export default function App() {
   // A font that arrives late changes the size of the topics: draw them again
   const [, redraw] = useReducer((count: number) => count + 1, 0);
   useEffect(() => onFontsLoaded(redraw), []);
+
+  const selectedNode = activeMap?.nodes.find(n => n.id === selectedNodeId);
+  const isStyling = isRightPanelOpen && selectedNode !== undefined;
+
+  // The style panel takes space from the canvas, and so does the keyboard of a phone. The topic
+  // stays in sight, also when a change of style makes it grow
+  const selectedNodeRef = useRef(selectedNode);
+  selectedNodeRef.current = selectedNode;
+  const topicSize = selectedNode && measureTopic(selectedNode);
+  useLayoutEffect(() => {
+    if (!isStyling) return;
+    const reveal = () => {
+      const topic = selectedNodeRef.current;
+      if (topic) setViewport(v => revealTopic(v, topic, getScreen()));
+    };
+    reveal();
+    const observer = new ResizeObserver(reveal);
+    observer.observe(canvasAreaRef.current!);
+    return () => observer.disconnect();
+  }, [isStyling, selectedNodeId, topicSize?.width, topicSize?.height]);
 
   const handleSelectMap = (mapId: string) => {
     selectMap(mapId);
@@ -214,8 +235,6 @@ export default function App() {
     return <LoadingScreen />;
   }
 
-  const selectedNode = activeMap.nodes.find(n => n.id === selectedNodeId);
-
   const fileActions = {
     map: activeMap,
     onImport: () => fileInputRef.current?.click(),
@@ -231,7 +250,7 @@ export default function App() {
   };
 
   return (
-    <div className="flex w-full h-dvh overflow-hidden bg-slate-50 relative antialiased">
+    <div className="flex max-md:flex-col w-full h-dvh overflow-hidden bg-slate-50 relative antialiased">
       
       {/* 1. SIDEBAR: LIBRARY MANAGER (Left drawer) */}
       {isLeftSidebarOpen && (
@@ -257,7 +276,7 @@ export default function App() {
       )}
 
       {/* 2. MAIN APPLICATION WORKSPACE */}
-      <div className="@container flex-1 min-w-0 flex flex-col h-full overflow-hidden relative">
+      <div className="@container flex-1 min-w-0 min-h-0 flex flex-col overflow-hidden relative">
         
         {/* HEADER TOOLBAR (Top bar - mimicking an Android layout) */}
         <Header
@@ -318,6 +337,7 @@ export default function App() {
               }}
               setViewport={setViewport}
               lineType={activeMap.lineType}
+              isStyling={isStyling}
             />
           )}
 
@@ -335,43 +355,27 @@ export default function App() {
           )}
         </main>
 
-        <BottomBar
-          canUndo={canUndo}
-          canRedo={canRedo}
-          onUndo={handleUndo}
-          onRedo={handleRedo}
-          onAdd={() => handleAddChildNode((selectedNode ?? findRoot(activeMap.nodes)).id)}
-          onOrganize={handleAutoLayout}
-          onFit={() => showWholeMap(activeMap.nodes)}
-        />
+        {/* In a phone, the style panel takes its place */}
+        {!isStyling && (
+          <BottomBar
+            canUndo={canUndo}
+            canRedo={canRedo}
+            onUndo={handleUndo}
+            onRedo={handleRedo}
+            onAdd={() => handleAddChildNode((selectedNode ?? findRoot(activeMap.nodes)).id)}
+            onOrganize={handleAutoLayout}
+            onFit={() => showWholeMap(activeMap.nodes)}
+          />
+        )}
       </div>
 
-      {/* 3. SIDEBAR: CUSTOMIZER PROPERTIES (Right drawer or panel) */}
-      {isRightPanelOpen && selectedNodeId && activeMap && (
-        <div className="fixed inset-x-0 bottom-0 md:relative md:inset-auto md:w-80 shrink-0 z-50 flex animate-slide-up md:animate-fade-in">
-          <div
-            className="fixed inset-0 bg-slate-950/30 backdrop-blur-[2px] md:hidden z-40"
-            onClick={() => {
-              setIsRightPanelOpen(false);
-              setSelectedNodeId(null);
-            }}
-          />
-          <div className="relative z-50 w-full h-[72vh] max-h-[72vh] bg-white rounded-t-[28px] border-t border-slate-200 shadow-[0_-16px_40px_rgba(15,23,42,0.12)] overflow-hidden md:h-full md:max-h-none md:rounded-none md:border-t-0 md:border-l md:shadow-2xl">
-            <div className="flex items-center justify-center pt-3 pb-1 md:hidden">
-              <div className="h-1.5 w-12 rounded-full bg-slate-300" />
-            </div>
-            {activeMap.nodes.find(n => n.id === selectedNodeId) && (
-              <NodeDetailsPanel
-                node={activeMap.nodes.find(n => n.id === selectedNodeId)!}
-                onUpdateNode={(updatedProps) => updateNodeProperties(selectedNodeId, updatedProps)}
-                onClose={() => {
-                  setIsRightPanelOpen(false);
-                  setSelectedNodeId(null);
-                }}
-              />
-            )}
-          </div>
-        </div>
+      {/* 3. STYLE OF THE SELECTED TOPIC: beside the map or, in a phone, under it */}
+      {isStyling && (
+        <NodeDetailsPanel
+          node={selectedNode}
+          onUpdateNode={updatedProps => updateNodeProperties(selectedNode.id, updatedProps)}
+          onClose={clearSelection}
+        />
       )}
 
       {/* 4. MODAL: DOUBLE-CLICK / QUICK RENAME TEXT EDITOR */}

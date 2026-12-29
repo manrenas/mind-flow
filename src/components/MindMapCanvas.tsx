@@ -18,6 +18,8 @@ interface MindMapCanvasProps {
   onOpenStylePanel: (nodeId: string) => void;
   setViewport: React.Dispatch<React.SetStateAction<ViewportState>>;
   lineType: 'curved' | 'straight' | 'orthogonal';
+  /** The style panel is open. In a phone there is no room for the menu as well */
+  isStyling: boolean;
 }
 
 const DRAG_THRESHOLD_PX = 5;
@@ -57,6 +59,7 @@ export default function MindMapCanvas({
   onOpenStylePanel,
   setViewport,
   lineType,
+  isStyling,
 }: MindMapCanvasProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const viewportRef = useRef(viewport);
@@ -334,6 +337,7 @@ export default function MindMapCanvas({
       {selectedNode && (
         <TopicMenu
           topic={selectedNode}
+          isHiddenInPhone={isStyling}
           viewport={viewport}
           getScreen={getScreen}
           onAddChild={() => onAddChildNode(selectedNode.id)}

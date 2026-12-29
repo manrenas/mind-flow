@@ -5,6 +5,7 @@ import { placeMenu, Screen } from '../utils/viewport';
 
 interface TopicMenuProps {
   topic: MindMapNode;
+  isHiddenInPhone: boolean;
   viewport: ViewportState;
   getScreen: () => Screen;
   onAddChild: () => void;
@@ -17,7 +18,7 @@ interface TopicMenuProps {
  * Actions of the selected topic. It lives outside the layer that zooms, so its size on
  * screen is always the same, and it stays inside the canvas wherever the topic is.
  */
-export default function TopicMenu({ topic, viewport, getScreen, onAddChild, onEdit, onOpenStyle, onDelete }: TopicMenuProps) {
+export default function TopicMenu({ topic, isHiddenInPhone, viewport, getScreen, onAddChild, onEdit, onOpenStyle, onDelete }: TopicMenuProps) {
   const menuRef = useRef<HTMLDivElement>(null);
   const placeRef = useRef(() => {});
 
@@ -61,7 +62,9 @@ export default function TopicMenu({ topic, viewport, getScreen, onAddChild, onEd
   return (
     <div
       ref={menuRef}
-      className="node-action-menu absolute z-20 flex items-center bg-white border border-slate-200 shadow-xl rounded-full px-2 py-1.5 gap-1.5"
+      className={`node-action-menu absolute z-20 flex items-center bg-white border border-slate-200 shadow-xl rounded-full px-2 py-1.5 gap-1.5 ${
+        isHiddenInPhone ? 'max-md:hidden' : ''
+      }`}
       onPointerDown={stopPointer}
       onPointerUp={stopPointer}
     >
