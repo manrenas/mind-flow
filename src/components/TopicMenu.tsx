@@ -1,6 +1,6 @@
 import React, { useLayoutEffect, useRef } from 'react';
 import { Pencil, Plus, Trash } from 'lucide-react';
-import { MindMapNode, ViewportState } from '../types';
+import { MindMapNode } from '../types';
 import { iconButton } from './controls';
 import Glass from './Glass';
 import type { MapMotion } from '../hooks/useMapMotion';
@@ -10,7 +10,6 @@ import { placeMenu, Screen } from '../utils/viewport';
 interface TopicMenuProps {
   topic: MindMapNode;
   isHiddenInPhone: boolean;
-  viewport: ViewportState;
   getScreen: () => Screen;
   motion: MapMotion;
   onAddChild: () => void;
@@ -23,7 +22,7 @@ interface TopicMenuProps {
  * Actions of the selected topic. It lives outside the layer that zooms, so its size on
  * screen is always the same, and it stays inside the canvas wherever the topic is.
  */
-export default function TopicMenu({ topic, isHiddenInPhone, viewport, getScreen, motion, onAddChild, onEdit, onOpenStyle, onDelete }: TopicMenuProps) {
+export default function TopicMenu({ topic, isHiddenInPhone, getScreen, motion, onAddChild, onEdit, onOpenStyle, onDelete }: TopicMenuProps) {
   const menuRef = useRef<HTMLElement>(null);
   useLeaving(menuRef);
   const placeRef = useRef(() => {});
@@ -35,7 +34,7 @@ export default function TopicMenu({ topic, isHiddenInPhone, viewport, getScreen,
       if (!menu) return;
       const { x, y } = placeMenu(
         motion.getShown(topic),
-        viewport,
+        motion.getShownViewport(),
         { width: menu.offsetWidth, height: menu.offsetHeight },
         getScreen()
       );

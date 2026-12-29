@@ -254,3 +254,78 @@ for (const [count, moves] of [[150, true], [200, false]] as const) {
     expect(await readSaved(page)).toEqual(toPlaces(places));
   });
 }
+
+/** A câmara que se vê agora */
+const readCamera = (page: Page) =>
+  page.locator('#mindmap-main-canvas > div').first().evaluate(el => {
+    const m = new DOMMatrix((el as HTMLElement).style.transform);
+    return { x: m.e, y: m.f, zoom: m.a };
+  });
+const fit = (page: Page) => page.getByRole('button', { name: 'Ajustar' }).click();
+
+test('a câmara desliza em "Ajustar", com o menu do tópico atrás', async ({ page }) => {
+  const start = await readCamera(page);
+  await page.locator('#node-a').click();
+  await page.mouse.move(400, 500);
+  await page.mouse.wheel(500, 300);
+  const away = await readCamera(page);
+  expect(away.x).toBeCloseTo(start.x - 500, 0);
+  await slowDown(page);
+  await fit(page);
+  await isMoving(page);
+  await page.waitForTimeout(200);
+  const during = await readCamera(page);
+  expect(during.x).toBeGreaterThan(away.x);
+  expect(during.x).toBeLessThan(start.x - 1);
+  // O menu acompanha o tópico a cada fotograma
+  const gap = await page.evaluate(() => {
+    const [menu, topic] = ['.node-action-menu', '#node-a'].map(s => document.querySelector<HTMLElement>(s)!);
+    const box = topic.getBoundingClientRect();
+    return Math.abs(menu.offsetLeft + menu.offsetWidth / 2 - (box.left + box.right) / 2);
+  });
+  expect(gap).toBeLessThan(2);
+  await page.addStyleTag({ content: ':root:root:root { --glide: .1s }' });
+});
+
+for (const [name, act] of Object.entries({
+  roda: async (page: Page) => page.mouse.wheel(0, 50),
+  arrastar: async (page: Page) => {
+    await page.mouse.down();
+    await page.mouse.move(400, 450);
+  },
+})) {
+  test(`${name}: responde na hora e interrompe a câmara e os tópicos`, async ({ page }) => {
+    await page.mouse.move(400, 500);
+    await page.mouse.wheel(500, 300);
+    await slowDown(page);
+    await organize(page);
+    await isMoving(page);
+    await page.waitForTimeout(150);
+    await page.mouse.move(400, 500);
+    const before = await readCamera(page);
+    await act(page);
+    await expect(page.locator('[data-moving]')).toHaveCount(0);
+    const after = await readCamera(page);
+    // Continua de onde se via (a câmara andou um pouco entre a leitura e o gesto), sem saltar para o destino
+    expect(Math.abs(after.x - before.x)).toBeLessThan(60);
+    (await readPlaces(page)).forEach(p => expect([p.seenX, p.seenY]).toEqual([p.x, p.y]));
+    await page.waitForTimeout(200);
+    expect(await readCamera(page)).toEqual(after);
+    await page.mouse.up();
+  });
+}
+
+test('a câmara desliza para mostrar o tópico que o painel ia tapar', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 780 });
+  await fit(page);
+  await settled(page);
+  await page.locator('#node-b').click();
+  await slowDown(page);
+  const before = await readCamera(page);
+  await page.getByRole('button', { name: 'Estilo do tópico' }).click();
+  await isMoving(page);
+  await settled(page);
+  expect(await readCamera(page)).not.toEqual(before);
+  const [topic, panel] = [await page.locator('#node-b').boundingBox(), await page.getByRole('complementary').boundingBox()];
+  expect(topic!.y + topic!.height).toBeLessThan(panel!.y);
+});

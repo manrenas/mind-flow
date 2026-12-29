@@ -1,6 +1,6 @@
 import React, { useRef, useState, useEffect } from 'react';
 import { MindMapNode, ViewportState } from '../types';
-import type { MapMotion } from '../hooks/useMapMotion';
+import { MapMotion, toTransform } from '../hooks/useMapMotion';
 import { getConnectorPath } from '../utils/connector';
 import { FONT_FAMILY, measureTopic } from '../utils/measure';
 import { DEFAULT_LINE_COLOR } from '../utils/palette';
@@ -21,7 +21,6 @@ interface MindMapCanvasProps {
   onDeleteNode: (nodeId: string) => void;
   onStartEditing: (nodeId: string) => void;
   onOpenStylePanel: (nodeId: string) => void;
-  setViewport: React.Dispatch<React.SetStateAction<ViewportState>>;
   lineType: 'curved' | 'straight' | 'orthogonal';
   /** In a phone there is no room for a panel and the menu of the topic */
   isPanelOpen: boolean;
@@ -64,24 +63,19 @@ export default function MindMapCanvas({
   onDeleteNode,
   onStartEditing,
   onOpenStylePanel,
-  setViewport,
   lineType,
   isPanelOpen,
 }: MindMapCanvasProps) {
   const containerRef = useRef<HTMLDivElement>(null);
-  const viewportRef = useRef(viewport);
   const pointerRef = useRef<ActivePointer | null>(null);
   const pinchRef = useRef<{ distance: number; x: number; y: number } | null>(null);
   const [isPanning, setIsPanning] = useState(false);
   const [isDraggingNode, setIsDraggingNode] = useState(false);
 
-  /** What the hand does is seen at once, and stops any movement */
-  const landRef = useRef(motion.land);
-  landRef.current = motion.land;
-
-  useEffect(() => {
-    viewportRef.current = viewport;
-  }, [viewport]);
+  // What the hand does is seen at once, and stops any movement
+  const { setViewport } = motion;
+  const motionRef = useRef(motion);
+  motionRef.current = motion;
 
   // React registers wheel listeners as passive, which cannot stop the browser's own zoom
   useEffect(() => {
@@ -90,7 +84,8 @@ export default function MindMapCanvas({
 
     const handleWheel = (e: WheelEvent) => {
       e.preventDefault();
-      landRef.current();
+      const { stop, setViewport } = motionRef.current;
+      stop();
       const rect = container.getBoundingClientRect();
       const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? rect.height : 1;
       let deltaX = e.deltaX * unit;
@@ -110,22 +105,23 @@ export default function MindMapCanvas({
 
     container.addEventListener('wheel', handleWheel, { passive: false });
     return () => container.removeEventListener('wheel', handleWheel);
-  }, [setViewport]);
+  }, []);
 
   const handleCanvasPointerDown = (e: React.PointerEvent) => {
     const target = e.target as HTMLElement;
     if (target.closest('.mind-map-node') || target.closest('.node-action-menu')) {
       return;
     }
-    motion.land();
+    motion.stop();
+    const { x, y } = motion.getShownViewport();
 
     pointerRef.current = {
       kind: 'pan',
       pointerId: e.pointerId,
       startX: e.clientX,
       startY: e.clientY,
-      viewportX: viewportRef.current.x,
-      viewportY: viewportRef.current.y,
+      viewportX: x,
+      viewportY: y,
     };
     setIsPanning(true);
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
@@ -133,7 +129,7 @@ export default function MindMapCanvas({
 
   const handleNodePointerDown = (e: React.PointerEvent, node: MindMapNode) => {
     e.stopPropagation();
-    motion.land();
+    motion.stop();
     onSelectNode(node.id);
 
     pointerRef.current = {
@@ -178,7 +174,7 @@ export default function MindMapCanvas({
       setIsDraggingNode(true);
     }
 
-    const zoom = viewportRef.current.zoom || 1;
+    const { zoom } = motion.getShownViewport();
     onUpdateNodePosition(
       active.nodeId,
       active.nodeStartX + dxScreen / zoom,
@@ -219,7 +215,7 @@ export default function MindMapCanvas({
 
   const handleTouchStart = (e: React.TouchEvent) => {
     if (e.touches.length !== 2) return;
-    motion.land();
+    motion.stop();
     pinchRef.current = readPinch(e.touches);
     // The first finger had started to move the map or a topic
     pointerRef.current = null;
@@ -267,7 +263,7 @@ export default function MindMapCanvas({
         ref={motion.layerRef}
         className="absolute origin-top-left"
         style={{
-          transform: `translate(${viewport.x}px, ${viewport.y}px) scale(${viewport.zoom})`,
+          transform: toTransform(viewport),
           width: 0,
           height: 0,
           left: 0,
@@ -351,7 +347,6 @@ export default function MindMapCanvas({
           key={selectedNode.id}
           topic={selectedNode}
           isHiddenInPhone={isPanelOpen}
-          viewport={viewport}
           getScreen={getScreen}
           motion={motion}
           onAddChild={() => onAddChildNode(selectedNode.id)}

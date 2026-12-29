@@ -1,6 +1,6 @@
 import React, { useEffect, useLayoutEffect, useReducer, useRef, useState } from 'react';
 import { Sparkles } from 'lucide-react';
-import { MindMapNode, ViewportState } from './types';
+import { MindMapNode } from './types';
 import { useLook } from './hooks/useLook';
 import { useMapMotion } from './hooks/useMapMotion';
 import { useMaps } from './hooks/useMaps';
@@ -62,9 +62,9 @@ export default function App() {
     setLineType,
   } = useMaps({ notices, notify, dismiss });
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
-  const [viewport, setViewport] = useState<ViewportState>({ x: 0, y: 0, zoom: 1 });
   const rootRef = useRef<HTMLDivElement>(null);
   const motion = useMapMotion({ map: status === 'ready' ? activeMap : undefined });
+  const { viewport, setViewport, glideViewport } = motion;
 
   // Modals & panels
   const [withBranch, setWithBranch] = useState(true);
@@ -114,7 +114,7 @@ export default function App() {
     return { width, height, covered };
   };
 
-  const showWholeMap = (nodes: MindMapNode[]) => setViewport(fitView(nodes, getScreen()));
+  const showWholeMap = (nodes: MindMapNode[]) => glideViewport(() => fitView(nodes, getScreen()));
 
   const zoomFromCentre = (factor: number) => {
     const { centreX, centreY } = getFreeArea(getScreen());
@@ -125,7 +125,7 @@ export default function App() {
   const openMapId = status === 'ready' ? activeMap?.id : undefined;
   useLayoutEffect(() => {
     if (!openMapId) return;
-    setViewport(openingView(activeMap.nodes, getScreen()));
+    setViewport(() => openingView(activeMap.nodes, getScreen()));
     clearSelection(); // two maps can have topics with the same id
   }, [openMapId]);
 
@@ -149,7 +149,7 @@ export default function App() {
     if (!isStyling) return;
     const reveal = () => {
       const topic = selectedNodeRef.current;
-      if (topic) setViewport(v => revealTopic(v, topic, getScreen()));
+      if (topic) glideViewport(v => revealTopic(v, topic, getScreen()), 'enter');
     };
     reveal();
     const observer = new ResizeObserver(reveal);
@@ -193,7 +193,7 @@ export default function App() {
 
     closePanel();
     setSelectedNodeId(newChild.id);
-    setViewport(v => revealTopic(v, newChild, getScreen()));
+    glideViewport(v => revealTopic(v, newChild, getScreen()));
     startEditing(newChild.id, newChild.text);
   };
 
@@ -226,7 +226,7 @@ export default function App() {
       cancelNewNode();
       motion.moveNext();
       setSelectedNodeId(beforeNewRef.current.selectedNodeId);
-      setViewport(beforeNewRef.current.viewport);
+      glideViewport(() => beforeNewRef.current.viewport);
     }
     setIsEditingTextModalOpen(false);
     setEditingNodeId(null);
@@ -320,7 +320,6 @@ export default function App() {
             setSelectedNodeId(nodeId);
             setOpenPanel('style');
           }}
-          setViewport={setViewport}
           lineType={activeMap.lineType}
           isPanelOpen={visiblePanel !== null}
         />

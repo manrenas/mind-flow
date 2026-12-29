@@ -1,5 +1,5 @@
-import { useLayoutEffect, useRef } from 'react';
-import { MindMap, MindMapNode } from '../types';
+import { useLayoutEffect, useRef, useState } from 'react';
+import { MindMap, MindMapNode, ViewportState } from '../types';
 import { getConnectorPath } from '../utils/connector';
 import { findRoot } from '../utils/layout';
 import { fadeAway, isCalm, makeGhost, play, readDuration, settle } from '../utils/motion';
@@ -23,12 +23,14 @@ interface MapMotionOptions {
  */
 const MAX_MOVING_TOPICS = 150;
 
+export const toTransform = ({ x, y, zoom }: ViewportState) => `translate(${x}px, ${y}px) scale(${zoom})`;
+
 const byId = (nodes: MindMapNode[]) => new Map(nodes.map(n => [n.id, n]));
 
 /**
- * The movement of the map, which is only visual. React always has, and draws, the final positions:
- * here the topics are only shifted from them, on the page itself, by a distance that goes to zero.
- * So nothing that is saved, undone or exported can ever see a position in between, and there is no
+ * The movement of the map and of the camera, which is only visual. React always has, and draws, the
+ * final positions and the final view: here the topics are only shifted from them, on the page itself,
+ * by a distance that goes to zero, and the camera is shown on its way. So nothing that is saved, undone or exported can ever see a position in between, and there is no
  * render while it moves.
  */
 export function useMapMotion({ map }: MapMotionOptions) {
@@ -37,6 +39,7 @@ export function useMapMotion({ map }: MapMotionOptions) {
   /** For what follows a topic: it is called in every frame */
   const followRef = useRef<(() => void) | null>(null);
   const paceRef = useRef<Pace | null>(null);
+  const [viewport, setViewportState] = useState<ViewportState>({ x: 0, y: 0, zoom: 1 });
 
   const state = useRef({
     map: undefined as MindMap | undefined,
@@ -49,6 +52,9 @@ export function useMapMotion({ map }: MapMotionOptions) {
     start: null as number | null,
     duration: 0,
     frame: 0,
+    /** The last view that was asked for: ahead of the state, until the next render */
+    viewport,
+    camera: null as { from: ViewportState; shown: ViewportState; start: number | null; duration: number } | null,
   }).current;
 
   const getShown = (node: MindMapNode): MindMapNode => {
@@ -72,33 +78,91 @@ export function useMapMotion({ map }: MapMotionOptions) {
     followRef.current?.();
   };
 
-  const step = (now: number) => {
-    state.start ??= now; // the first frame may come late, after a big change
-    const left = isCalm() ? 0 : 1 - settle((now - state.start) / state.duration);
-    if (left < 0.0005) return land();
-    state.from.forEach(({ x, y }, id) => state.offsets.set(id, { x: x * left, y: y * left }));
-    draw();
-    state.frame = requestAnimationFrame(step);
+  const getShownViewport = () => state.camera?.shown ?? state.viewport;
+
+  const drawCamera = () => {
+    if (layerRef.current) layerRef.current.style.transform = toTransform(getShownViewport());
+    followRef.current?.();
   };
 
-  /** Everything goes at once to its place. */
-  const land = () => {
-    cancelAnimationFrame(state.frame);
+  const step = (now: number) => {
     state.frame = 0;
-    if (state.from.size === 0) return;
-    state.offsets.clear();
-    draw();
-    state.from.clear();
-    layerRef.current?.removeAttribute('data-moving');
+    // The first frame may come late, after a big change: the time counts from it
+    const readLeft = (start: number, duration: number) => (isCalm() ? 0 : 1 - settle((now - start) / duration));
+
+    const { camera, viewport: to } = state;
+    if (camera) {
+      const left = readLeft((camera.start ??= now), camera.duration);
+      const between = (a: number, b: number) => b + (a - b) * left;
+      const { from } = camera;
+      if (left < 0.0005) state.camera = null;
+      else camera.shown = { x: between(from.x, to.x), y: between(from.y, to.y), zoom: between(from.zoom, to.zoom) };
+      drawCamera();
+    }
+    if (state.from.size > 0) {
+      const left = readLeft((state.start ??= now), state.duration);
+      if (left < 0.0005) return land();
+      state.from.forEach(({ x, y }, id) => state.offsets.set(id, { x: x * left, y: y * left }));
+      draw();
+    }
+    keepMoving();
+  };
+
+  /** Asks for the next frame, while there is something to move */
+  const keepMoving = () => {
+    if (state.from.size > 0 || state.camera) {
+      if (layerRef.current) layerRef.current.dataset.moving = '';
+      state.frame ||= requestAnimationFrame(step);
+    } else {
+      cancelAnimationFrame(state.frame);
+      state.frame = 0;
+      layerRef.current?.removeAttribute('data-moving');
+    }
+  };
+
+  /** At once, from what is seen now: it is what the hand does, and nothing may take it away from it. */
+  const setViewport = (update: (shown: ViewportState) => ViewportState) => {
+    state.viewport = update(getShownViewport());
+    state.camera = null;
+    setViewportState(state.viewport);
+    keepMoving();
+  };
+
+  /** The same, but the camera slides there. */
+  const glideViewport = (update: (last: ViewportState) => ViewportState, pace: Pace = 'glide') => {
+    const last = state.viewport;
+    const next = update(last);
+    if (next.x === last.x && next.y === last.y && next.zoom === last.zoom) return;
+    if (isCalm() || state.nodes.size > MAX_MOVING_TOPICS) return setViewport(() => next);
+    const from = getShownViewport();
+    state.viewport = next;
+    state.camera = { from, shown: from, start: null, duration: readDuration(pace) };
+    setViewportState(next);
+    keepMoving();
+  };
+
+  /** The hand takes over: the topics go to their places, and the camera stays where it is. */
+  const stop = () => {
+    land();
+    if (state.camera) setViewport(shown => shown);
+  };
+
+  /** All the topics go at once to their places. */
+  const land = () => {
+    if (state.from.size > 0) {
+      state.offsets.clear();
+      draw();
+      state.from.clear();
+    }
+    keepMoving();
   };
 
   const start = (from: Map<string, Point>, pace: Pace) => {
     land();
     if (from.size === 0 || state.nodes.size > MAX_MOVING_TOPICS) return;
     Object.assign(state, { from, offsets: new Map(from), start: null, duration: readDuration(pace) });
-    layerRef.current!.dataset.moving = '';
     draw();
-    state.frame = requestAnimationFrame(step);
+    keepMoving();
   };
 
   /** The next change to the map is seen as a movement from where the topics are now. */
@@ -188,15 +252,17 @@ export function useMapMotion({ map }: MapMotionOptions) {
     else draw(); // only a colour or a text changed: the movement goes on
   });
 
+  useLayoutEffect(drawCamera, [viewport]);
+
   useLayoutEffect(() => {
-    if (state.from.size > 0 && !state.frame) state.frame = requestAnimationFrame(step);
+    keepMoving();
     return () => {
       cancelAnimationFrame(state.frame);
       state.frame = 0;
     };
   }, []);
 
-  return { layerRef, followRef, getShown, moveNext, land };
+  return { layerRef, followRef, viewport, setViewport, glideViewport, getShown, getShownViewport, moveNext, stop };
 }
 
 export type MapMotion = ReturnType<typeof useMapMotion>;
