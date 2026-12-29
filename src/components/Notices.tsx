@@ -63,7 +63,7 @@ function NoticeCard({ notice, onDismiss }: { notice: Notice; onDismiss: (id: str
 
 export default function Notices({ notices, onDismiss }: { notices: Notice[]; onDismiss: (id: string) => void }) {
   return (
-    <div className="fixed top-18 inset-x-4 sm:left-auto sm:w-96 z-[120] max-h-[60vh] overflow-y-auto flex flex-col gap-2 pointer-events-none">
+    <div className="fixed top-14 inset-x-0 p-4 sm:left-auto sm:w-104 z-[120] max-h-[60vh] overflow-y-auto flex flex-col gap-2 pointer-events-none">
       {notices.map(notice => (
         <NoticeCard key={notice.id} notice={notice} onDismiss={onDismiss} />
       ))}

@@ -27,11 +27,13 @@ export function useHistory() {
   const canRedo = historyIndex < history.length - 1;
 
   const reset = (snapshot: HistorySnapshot) => {
+    historyRef.current = [snapshot];
+    historyIndexRef.current = 0;
     setHistory([snapshot]);
     setHistoryIndex(0);
   };
 
-  // Refs avoid stale closures: this runs in a microtask, after the render that queued it
+  // Refs avoid stale closures: several changes may be recorded before the next render
   const record = (snapshot: HistorySnapshot) => {
     const nextHistory = historyRef.current.slice(0, historyIndexRef.current + 1);
     nextHistory.push(snapshot);

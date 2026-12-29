@@ -5,7 +5,6 @@ import { useMaps } from './hooks/useMaps';
 import { useNotices } from './hooks/useNotices';
 import { useShortcuts } from './hooks/useShortcuts';
 import { onFontsLoaded } from './utils/fonts';
-import { describeImport } from './utils/messages';
 import { fitView, openingView, revealTopic, ZOOM_STEP, zoomAt } from './utils/viewport';
 import CanvasControls from './components/CanvasControls';
 import EditTopicModal from './components/EditTopicModal';
@@ -16,14 +15,18 @@ import LoadingScreen from './components/LoadingScreen';
 import MapsSidebar from './components/MapsSidebar';
 import MindMapCanvas from './components/MindMapCanvas';
 import NodeDetailsPanel from './components/NodeDetailsPanel';
+import NoSpaceScreen from './components/NoSpaceScreen';
 import Notices from './components/Notices';
 
 export default function App() {
+  const { notices, notify, dismiss } = useNotices();
   const {
     maps,
     activeMap,
     activeMapId,
-    isReady,
+    status,
+    isPersistent,
+    originals,
     canUndo,
     canRedo,
     undo,
@@ -40,8 +43,7 @@ export default function App() {
     deleteNode,
     organizeActiveMap,
     setLineType,
-  } = useMaps();
-  const { notices, notify, dismiss } = useNotices();
+  } = useMaps({ notify, dismiss });
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
   const [viewport, setViewport] = useState<ViewportState>({ x: 0, y: 0, zoom: 1 });
   const canvasAreaRef = useRef<HTMLElement>(null);
@@ -81,7 +83,7 @@ export default function App() {
   };
 
   // Opening a map, in any way, starts from a legible view of it
-  const openMapId = isReady ? activeMap?.id : undefined;
+  const openMapId = status === 'ready' ? activeMap?.id : undefined;
   useLayoutEffect(() => {
     if (openMapId) setViewport(openingView(activeMap.nodes, getCanvasSize()));
   }, [openMapId]);
@@ -164,9 +166,7 @@ export default function App() {
     }
     input.value = ''; // so that the same file can be chosen again
 
-    const result = importMap(data);
-    if (result.ok) setSelectedNodeId(null);
-    notify(describeImport(result));
+    if (importMap(data)) setSelectedNodeId(null);
   };
 
   // Escape closes one thing at a time, from the top layer down
@@ -196,7 +196,11 @@ export default function App() {
     onDelete: handleDeleteNode,
   });
 
-  if (!isReady || !activeMap) {
+  if (status === 'noSpace') {
+    return <NoSpaceScreen />;
+  }
+
+  if (status !== 'ready' || !activeMap) {
     return <LoadingScreen />;
   }
 
@@ -215,6 +219,7 @@ export default function App() {
             <MapsSidebar
               maps={maps}
               activeMapId={activeMapId}
+              originals={originals}
               onSelectMap={handleSelectMap}
               onCreateNewMap={handleCreateNewMap}
               onDuplicateMap={handleDuplicateMap}
@@ -231,6 +236,7 @@ export default function App() {
         {/* HEADER TOOLBAR (Top bar - mimicking an Android layout) */}
         <Header
           mapName={activeMap.name || ''}
+          isPersistent={isPersistent}
           isSidebarOpen={isLeftSidebarOpen}
           canUndo={canUndo}
           canRedo={canRedo}

@@ -2,10 +2,46 @@ import { useEffect, useRef, useState } from 'react';
 import { MindMap, MindMapNode } from '../types';
 import { createDefaultMindMap, COLORS } from '../utils/defaultData';
 import { autoLayoutMindMap, editTopic, insertTopic } from '../utils/layout';
-import { ParsedMap, parseMap } from '../utils/parseMap';
+import { parseMap } from '../utils/parseMap';
+import {
+  addBackup,
+  Damage,
+  deleteMap as deleteStoredMap,
+  KEY_PREFIX,
+  listBackups,
+  loadMaps,
+  NoSpaceError,
+  openStorage,
+  Original,
+  readRecord,
+  saveIndex,
+  saveLast,
+  saveMap,
+} from '../utils/mapStore';
+import {
+  describeBlockedStorage,
+  describeDamage,
+  describeImport,
+  describeLegacyChanges,
+  describeNewerMaps,
+  describeNoSpaceForChanges,
+  describeReadOnly,
+  describeSaveError,
+} from '../utils/messages';
+import { hasLegacyChanges, importLegacyChanges, isMigrated, LEGACY_KEY, migrate, withLock } from '../utils/migration';
 import { HistorySnapshot, useHistory } from './useHistory';
+import type { Notice } from './useNotices';
 
-const STORAGE_KEY = 'mind_flow_maps';
+/** An old version writes on every step of a drag: wait until it has been quiet for this long */
+const LEGACY_QUIET_MS = 2000;
+/** Map open in this tab, in `sessionStorage`, and one that could not be drawn. See ErrorBoundary */
+export const TAB_MAP_KEY = `${KEY_PREFIX}tab`;
+export const AVOID_MAP_KEY = `${KEY_PREFIX}avoid`;
+
+interface MapsOptions {
+  notify: (notice: Omit<Notice, 'id'> & { id?: string }) => void;
+  dismiss: (id: string) => void;
+}
 
 // Recursive Helper to collect all descendants of a node to delete them
 function getDescendantIds(nodeId: string, nodeList: MindMapNode[]): string[] {
@@ -19,65 +55,178 @@ function getDescendantIds(nodeId: string, nodeList: MindMapNode[]): string[] {
 }
 
 /** The user's maps: loading, saving, undo/redo and every change to their content. */
-export function useMaps() {
+export function useMaps({ notify, dismiss }: MapsOptions) {
   const [maps, setMaps] = useState<MindMap[]>([]);
   const [activeMapId, setActiveMapId] = useState<string>('');
-  const [isReady, setIsReady] = useState(false);
+  const [status, setStatus] = useState<'loading' | 'ready' | 'noSpace'>('loading');
+  const [failure, setFailure] = useState<unknown>(null);
+  const [originals, setOriginals] = useState<Original[]>([]);
+  const [{ storage, isPersistent }] = useState(() => openStorage());
+  const [tabStorage] = useState(() => openStorage('sessionStorage').storage);
+  // The refs are ahead of the state: several changes may come before the next render
   const activeMapIdRef = useRef(activeMapId);
   const mapsRef = useRef(maps);
+  /** Maps with changes that are not in the storage */
+  const unsavedRef = useRef(new Set<string>());
+  const readOnlyRef = useRef(new Set<string>());
+  /** Originals that did not fit in a backup and are still in their place */
+  const unkeptRef = useRef<Original[]>([]);
+  const hasStartedRef = useRef(false);
   const history = useHistory();
 
-  useEffect(() => {
-    activeMapIdRef.current = activeMapId;
-  }, [activeMapId]);
-
-  useEffect(() => {
-    mapsRef.current = maps;
-  }, [maps]);
+  if (failure) throw failure; // for the ErrorBoundary
 
   // Active Map helper
   const activeMap = maps.find(m => m.id === activeMapId) || maps[0];
 
-  // Load maps from localStorage on startup
-  useEffect(() => {
-    const stored = localStorage.getItem(STORAGE_KEY);
-    if (stored) {
+  const replaceMaps = (next: MindMap[]) => {
+    mapsRef.current = next;
+    setMaps(next);
+  };
+
+  const refreshOriginals = () => setOriginals([...unkeptRef.current, ...listBackups(storage)]);
+
+  const openMap = (id: string) => {
+    activeMapIdRef.current = id;
+    setActiveMapId(id);
+    try {
+      tabStorage.setItem(TAB_MAP_KEY, id);
+      saveLast(storage, id);
+    } catch {
+      // Only the choice of the map to open next time is lost
+    }
+  };
+
+  const reportDamage = (damaged: Damage[]) => {
+    unkeptRef.current.push(...damaged.filter(d => !d.createdAt));
+    describeDamage(damaged).forEach(notify);
+    refreshOriginals();
+  };
+
+  const start = async () => {
+    const damaged: Damage[] = [];
+    if (!isMigrated(storage)) {
       try {
-        const parsed = JSON.parse(stored) as MindMap[];
-        if (parsed.length > 0) {
-          setMaps(parsed);
-          setActiveMapId(parsed[0].id);
-          history.reset({ activeId: parsed[0].id, maps: parsed });
-          setIsReady(true);
-          return;
-        }
+        damaged.push(...(await withLock(storage, () => migrate(storage))));
       } catch (e) {
-        console.error('Failed parsing saved mindmaps', e);
+        if (!(e instanceof NoSpaceError)) throw e;
+        setStatus('noSpace');
+        return;
       }
     }
 
-    const defaultMap = createDefaultMindMap();
-    const initialMapsList = [defaultMap];
-    setMaps(initialMapsList);
-    setActiveMapId(defaultMap.id);
-    history.reset({ activeId: defaultMap.id, maps: initialMapsList });
-    setIsReady(true);
+    const loaded = loadMaps(storage);
+    damaged.push(...loaded.damaged);
+    readOnlyRef.current = loaded.readOnly;
+
+    const avoidId = tabStorage.getItem(AVOID_MAP_KEY);
+    tabStorage.removeItem(AVOID_MAP_KEY);
+    if (!loaded.maps.some(m => m.id !== avoidId)) {
+      const example = createDefaultMindMap();
+      if (readRecord(storage, example.id)) example.id = `map-${Date.now()}`;
+      loaded.maps.unshift(example);
+      unsavedRef.current.add(example.id); // saved with the first change
+    }
+    const candidates = [tabStorage.getItem(TAB_MAP_KEY), loaded.lastId, ...loaded.maps.map(m => m.id)];
+    const firstId = candidates.find(id => id !== avoidId && loaded.maps.some(m => m.id === id))!;
+
+    replaceMaps(loaded.maps);
+    openMap(firstId);
+    history.reset({ activeId: firstId, maps: loaded.maps });
+    if (!isPersistent) notify(describeBlockedStorage());
+    if (loaded.newer > 0) notify(describeNewerMaps(loaded.newer));
+    reportDamage(damaged);
+    setStatus('ready');
+  };
+
+  useEffect(() => {
+    if (hasStartedRef.current) return;
+    hasStartedRef.current = true;
+    start().catch(setFailure);
   }, []);
 
-  // Sync to localStorage
-  const saveToStorage = (updatedMaps: MindMap[]) => {
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(updatedMaps));
-    } catch (e) {
-      console.error('Failed saving mindmaps to localStorage', e);
-    }
+  // What an old version of the app, open in another tab, goes on writing
+  useEffect(() => {
+    if (status !== 'ready' || !isPersistent) return;
+
+    const importChanges = async () => {
+      if (!hasLegacyChanges(storage)) return;
+      try {
+        const changes = await withLock(storage, () => importLegacyChanges(storage));
+        if (changes.maps.length > 0) {
+          const next = mapsRef.current.map(m => changes.maps.find(c => c.id === m.id) ?? m);
+          next.push(...changes.maps.filter(c => !next.includes(c)));
+          replaceMaps(next);
+          // An older snapshot does not have these maps: undoing to it would delete them
+          history.reset({ activeId: activeMapIdRef.current, maps: next });
+          notify(describeLegacyChanges(changes.maps));
+        }
+        reportDamage(changes.damaged);
+      } catch (e) {
+        if (!(e instanceof NoSpaceError)) throw e;
+        notify(describeNoSpaceForChanges());
+      }
+    };
+
+    let timer: ReturnType<typeof setTimeout>;
+    const schedule = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => importChanges().catch(setFailure), LEGACY_QUIET_MS);
+    };
+    const handleStorage = (e: StorageEvent) => {
+      if (e.key === LEGACY_KEY) schedule();
+    };
+    schedule();
+    window.addEventListener('storage', handleStorage);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener('storage', handleStorage);
+    };
+  }, [status]);
+
+  /** Writes only what is different between two lists of maps, plus what failed before. */
+  const persist = (prev: MindMap[], next: MindMap[]) => {
+    const unsaved = unsavedRef.current;
+    next.forEach(m => {
+      if (!prev.includes(m)) unsaved.add(m.id);
+    });
+    const removed = prev.filter(m => !next.some(n => n.id === m.id));
+
+    let hasFailed = false;
+    const attempt = (action: () => void) => {
+      try {
+        action();
+        return true;
+      } catch (e) {
+        console.error('Failed saving to localStorage', e);
+        hasFailed = true;
+        return false;
+      }
+    };
+    removed.forEach(m => {
+      try {
+        // So that what is kept of a deleted map is its last version, if there is room for it
+        if (unsaved.delete(m.id)) saveMap(storage, m);
+      } catch {
+        // The version that was already stored is kept instead
+      }
+      attempt(() => deleteStoredMap(storage, m.id));
+    });
+    next
+      .filter(m => unsaved.has(m.id))
+      .forEach(m => attempt(() => saveMap(storage, m)) && unsaved.delete(m.id));
+    attempt(() => saveIndex(storage, next));
+
+    if (hasFailed) notify(describeSaveError());
+    else dismiss(describeSaveError().id);
   };
 
   const applySnapshot = (snapshot: HistorySnapshot | null) => {
     if (!snapshot) return false;
-    setMaps(snapshot.maps);
-    setActiveMapId(snapshot.activeId);
-    saveToStorage(snapshot.maps);
+    const prev = mapsRef.current;
+    replaceMaps(snapshot.maps);
+    openMap(snapshot.activeId);
+    persist(prev, snapshot.maps);
     return true;
   };
 
@@ -85,18 +234,22 @@ export function useMaps() {
   const undo = () => applySnapshot(history.undo());
   const redo = () => applySnapshot(history.redo());
 
-  // Update complete maps state — never call other setStates inside the maps updater
+  /** A map whose original could not be kept cannot be changed: saving it would destroy it. */
+  const canEdit = (mapId: string) => {
+    if (!readOnlyRef.current.has(mapId)) return true;
+    notify(describeReadOnly());
+    return false;
+  };
+
   const updateMapsState = (updater: (prev: MindMap[]) => MindMap[], recordSnapshot = true) => {
-    setMaps(prev => {
-      const updated = updater(prev);
-      mapsRef.current = updated; // keep ref in sync for rapid successive edits
-      saveToStorage(updated);
-      if (recordSnapshot) {
-        // Defer history write so it is not a nested setState side-effect
-        queueMicrotask(() => history.record({ activeId: activeMapIdRef.current, maps: updated }));
-      }
-      return updated;
+    const prev = mapsRef.current;
+    const updated = updater(prev).map(m => {
+      const old = prev.find(p => p.id === m.id);
+      return old && old !== m && !canEdit(m.id) ? old : m;
     });
+    replaceMaps(updated);
+    persist(prev, updated);
+    if (recordSnapshot) history.record({ activeId: activeMapIdRef.current, maps: updated });
   };
 
   // Create a new empty mind map
@@ -129,7 +282,7 @@ export function useMaps() {
     };
 
     updateMapsState(prev => [newMap, ...prev]);
-    setActiveMapId(id);
+    openMap(id);
     return newMap;
   };
 
@@ -149,7 +302,7 @@ export function useMaps() {
     };
 
     updateMapsState(prev => [duplicate, ...prev]);
-    setActiveMapId(newId);
+    openMap(newId);
     return true;
   };
 
@@ -161,7 +314,7 @@ export function useMaps() {
     updateMapsState(() => remaining);
 
     if (activeMapId !== mapId) return false;
-    setActiveMapId(remaining[0].id);
+    openMap(remaining[0].id);
     return true;
   };
 
@@ -203,7 +356,7 @@ export function useMaps() {
     if (!currentMap) return null;
 
     const parentNode = currentMap.nodes.find(n => n.id === parentId);
-    if (!parentNode) return null;
+    if (!parentNode || !canEdit(mapId)) return null;
 
     const parentColorKey = Object.keys(COLORS).find(
       k => COLORS[k as keyof typeof COLORS].bg === parentNode.color
@@ -253,7 +406,7 @@ export function useMaps() {
     if (!currentMap) return null;
 
     const nodeToDelete = currentMap.nodes.find(n => n.id === nodeId);
-    if (!nodeToDelete || nodeToDelete.parentId === null) return null; // cannot delete root
+    if (!nodeToDelete || nodeToDelete.parentId === null || !canEdit(mapId)) return null; // cannot delete root
 
     const descendants = getDescendantIds(nodeId, currentMap.nodes);
     const idsToRemove = new Set([nodeId, ...descendants]);
@@ -290,14 +443,29 @@ export function useMaps() {
   };
 
   // Add a map read from a backup file, as a new one. Nothing changes if it is not a map
-  const importMap = (data: unknown): ParsedMap => {
+  const importMap = (data: unknown) => {
     const parsed = parseMap(data);
-    if (parsed.ok) {
-      const importedMap = { ...parsed.map, id: `map-imported-${Date.now()}`, updatedAt: new Date().toISOString() };
-      updateMapsState(prev => [importedMap, ...prev]);
-      setActiveMapId(importedMap.id);
+    if (!parsed.ok) {
+      notify(describeImport(parsed));
+      return false;
     }
-    return parsed;
+
+    const { map, problems } = parsed;
+    let original: Original | undefined;
+    if (problems.length > 0) {
+      original = { name: map.name, problems, raw: JSON.stringify(data) };
+      try {
+        addBackup(storage, { ...original, source: 'import' });
+        refreshOriginals();
+      } catch {
+        original = undefined; // The user still has the file
+      }
+    }
+    const importedMap = { ...map, id: `map-imported-${Date.now()}`, updatedAt: new Date().toISOString() };
+    updateMapsState(prev => [importedMap, ...prev]);
+    openMap(importedMap.id);
+    notify(describeImport(parsed, original));
+    return true;
   };
 
   // Theme Line toggler
@@ -311,12 +479,14 @@ export function useMaps() {
     maps,
     activeMap,
     activeMapId,
-    isReady,
+    status,
+    isPersistent,
+    originals,
     canUndo: history.canUndo,
     canRedo: history.canRedo,
     undo,
     redo,
-    selectMap: setActiveMapId,
+    selectMap: openMap,
     createMap,
     duplicateMap,
     deleteMap,

@@ -1,10 +1,14 @@
 import React, { useState } from 'react';
 import { MindMap } from '../types';
-import { Plus, Search, Map, Trash, Copy, Calendar, Folder, ArrowRight } from 'lucide-react';
+import { downloadOriginal } from '../utils/export';
+import { Original } from '../utils/mapStore';
+import { Plus, Search, Map, Trash, Copy, Calendar, Download, Folder, ArrowRight } from 'lucide-react';
 
 interface MapsSidebarProps {
   maps: MindMap[];
   activeMapId: string;
+  /** What was kept of the maps that were repaired or could not be opened */
+  originals: Original[];
   onSelectMap: (mapId: string) => void;
   onCreateNewMap: (name?: string) => void;
   onDuplicateMap: (mapId: string) => void;
@@ -15,6 +19,7 @@ interface MapsSidebarProps {
 export default function MapsSidebar({
   maps,
   activeMapId,
+  originals,
   onSelectMap,
   onCreateNewMap,
   onDuplicateMap,
@@ -161,6 +166,34 @@ export default function MapsSidebar({
               </div>
             );
           })
+        )}
+
+        {originals.length > 0 && (
+          <section className="pt-4 px-3" aria-label="Originais guardados">
+            <h3 className="text-xs font-semibold text-slate-300">Originais guardados</h3>
+            <p className="text-[11px] text-slate-400 mt-0.5 mb-2">
+              Cópias dos mapas que estavam estragados, tal como estavam.
+            </p>
+            <ul className="space-y-2">
+              {originals.map((original, i) => (
+                <li key={i} className="rounded-xl bg-slate-800/50 p-3">
+                  <p className="text-sm font-semibold leading-tight truncate">{original.name}</p>
+                  <p className="text-[11px] text-slate-400 mt-0.5">
+                    {original.createdAt && `${formatDate(original.createdAt)} · `}
+                    {original.problems.join('; ')}
+                  </p>
+                  <button
+                    onClick={() => downloadOriginal(original)}
+                    aria-label={`Descarregar original de ${original.name}`}
+                    className="mt-1 -ml-2 px-2 min-h-8 any-pointer-coarse:min-h-11 flex items-center gap-1.5 rounded-lg text-xs font-semibold text-indigo-300 hover:bg-slate-700/50 cursor-pointer"
+                  >
+                    <Download size={13} />
+                    Descarregar original
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </section>
         )}
       </div>
 

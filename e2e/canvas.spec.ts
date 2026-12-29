@@ -217,7 +217,7 @@ test('abrir um mapa antigo não lhe muda os dados', async ({ page }) => {
   await openMap(page, makeVariedMap(20));
   await page.reload();
   await expect(topics(page)).toHaveCount(20);
-  const saved = await page.evaluate(() => JSON.parse(localStorage.mind_flow_maps)[0].nodes);
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('mind_flow:map:m')!).map.nodes);
   expect(saved).toEqual(makeVariedMap(20));
 });
 
@@ -269,7 +269,7 @@ test('o menu do tópico não muda de tamanho com o zoom nem sai do ecrã', async
 
 const readPositions = (page: Page) =>
   page.evaluate(() =>
-    JSON.parse(localStorage.mind_flow_maps)[0].nodes.map((n: MindMapNode) => [n.id, n.x, n.y])
+    JSON.parse(localStorage.getItem('mind_flow:map:demo-map')!).map.nodes.map((n: MindMapNode) => [n.id, n.x, n.y])
   );
 
 test('aumentar a letra ou o texto e voltar atrás repõe as posições exatas', async ({ page }) => {

@@ -13,9 +13,9 @@ App web para criar e organizar mapas mentais, sem conta nem servidor. É um site
 ## Estrutura
 
 - `src/App.tsx`: liga os hooks aos componentes e guarda o estado da interface
-- `src/hooks/`: mapas e gravação (`useMaps`), desfazer/refazer (`useHistory`), teclado (`useShortcuts`)
+- `src/hooks/`: mapas e gravação (`useMaps`), desfazer/refazer (`useHistory`), teclado (`useShortcuts`), avisos (`useNotices`)
 - `src/components/`: topo, menu de exportação, canvas e controlos, painel de estilo, lista de mapas, janelas
-- `src/utils/`: medição dos tópicos (`measure`), layout, ligações, vista e posição do menu do tópico (`viewport`), fontes, exportação e mapa de exemplo
+- `src/utils/`: validação (`parseMap`), armazenamento (`mapStore`) e migração (`migration`) dos mapas, textos dos avisos (`messages`), medição dos tópicos (`measure`), layout, ligações, vista e posição do menu do tópico (`viewport`), fontes, exportação e mapa de exemplo
 - `src/types.ts`: formato dos dados
 - `src/**/*.test.ts`: testes unitários; `e2e/`: testes de browser
 - `index.css`: Tailwind e animações
@@ -23,7 +23,10 @@ App web para criar e organizar mapas mentais, sem conta nem servidor. É um site
 ## Regras
 
 - O tamanho de um tópico vem sempre de `measureTopic`. O canvas, o layout e a exportação não calculam medidas próprias.
-- Os mapas dos utilizadores vivem em localStorage na chave `mind_flow_maps`. Nunca quebrar mapas existentes; qualquer mudança de formato precisa de migração e teste.
+- Os mapas dos utilizadores vivem em localStorage, um registo por mapa (`mind_flow:map:<id>`; formato em `src/utils/mapStore.ts`). Nunca quebrar mapas existentes; qualquer mudança de formato precisa de migração e teste.
+- A chave antiga `mind_flow_maps` só se lê: nunca se altera nem se apaga.
+- O que vem de fora (armazenamento, ficheiros, outro separador) passa por `parseMap`. O original de um mapa estragado é sempre guardado antes de o reparar.
+- A app tem de funcionar em http://IP:3000, sem Web Locks nem `crypto.subtle`, e com o localStorage bloqueado.
 - Interface em português europeu. O termo é "tópico", nunca "balão" ou "nó".
 - Sem dependências novas sem perguntar.
 - Nenhuma chave de API no código do cliente.

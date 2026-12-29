@@ -129,6 +129,12 @@ export function migrate(storage: Storage): Damage[] {
   }
 }
 
+/** Whether the old list is different from when it was last read. */
+export function hasLegacyChanges(storage: Storage): boolean {
+  const legacy = storage.getItem(LEGACY_KEY);
+  return isMigrated(storage) && legacy !== null && hashText(legacy) !== readJSON(storage, MIGRATION_KEY)?.legacyHash;
+}
+
 /** A free id for the copy of a map, or the one of its last copy if it was never edited */
 function getCopyId(storage: Storage, id: string, known: Record<string, string>) {
   for (let n = 1; ; n++) {
@@ -145,11 +151,10 @@ function getCopyId(storage: Storage, id: string, known: Record<string, string>) 
  */
 export function importLegacyChanges(storage: Storage): { maps: MindMap[]; damaged: Damage[] } {
   const result: { maps: MindMap[]; damaged: Damage[] } = { maps: [], damaged: [] };
-  const legacy = storage.getItem(LEGACY_KEY);
-  const mark = readJSON(storage, MIGRATION_KEY);
-  if (!isMigrated(storage) || legacy === null || hashText(legacy) === mark?.legacyHash) return result;
+  if (!hasLegacyChanges(storage)) return result;
 
-  const known: Record<string, string> = { ...mark?.maps };
+  const legacy = storage.getItem(LEGACY_KEY)!;
+  const known: Record<string, string> = { ...readJSON(storage, MIGRATION_KEY)?.maps };
   const seen = new Set(Object.values(known));
   const entries = readLegacy(legacy);
   if (entries === null) result.damaged.push(keepUnreadable(storage, legacy));

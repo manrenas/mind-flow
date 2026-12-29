@@ -154,3 +154,8 @@ export async function exportToPNG(map: MindMap) {
   if (!blob) throw new Error('Empty canvas');
   downloadFile(blob, `${toFilename(map.name)}.png`, 'image/png');
 }
+
+/** Downloads a damaged map exactly as it was. */
+export function downloadOriginal({ name, raw }: { name: string; raw: string }) {
+  downloadFile(raw, `${toFilename(name)}_original.json`, 'application/json');
+}

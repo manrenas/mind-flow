@@ -3,6 +3,8 @@ import { GitCommit, HelpCircle, Menu, RotateCcw, RotateCw } from 'lucide-react';
 
 interface HeaderProps {
   mapName: string;
+  /** False when the browser does not let the app store anything */
+  isPersistent: boolean;
   isSidebarOpen: boolean;
   canUndo: boolean;
   canRedo: boolean;
@@ -18,6 +20,7 @@ interface HeaderProps {
 
 export default function Header({
   mapName,
+  isPersistent,
   isSidebarOpen,
   canUndo,
   canRedo,
@@ -61,7 +64,7 @@ export default function Header({
             />
           </div>
           <span className="hidden md:block text-[10px] text-slate-400 font-medium px-1 mt-0.5">
-            Guardado automaticamente neste navegador
+            {isPersistent ? 'Guardado automaticamente neste navegador' : 'Nada fica guardado neste navegador'}
           </span>
         </div>
       </div>
