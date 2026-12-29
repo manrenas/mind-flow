@@ -1,6 +1,7 @@
 import React, { useEffect, useLayoutEffect, useReducer, useRef, useState } from 'react';
 import { Sparkles } from 'lucide-react';
 import { MindMapNode } from './types';
+import { useKeyboard } from './hooks/useKeyboard';
 import { useLook } from './hooks/useLook';
 import { useMapMotion } from './hooks/useMapMotion';
 import { useMaps } from './hooks/useMaps';
@@ -12,7 +13,6 @@ import { measureTopic } from './utils/measure';
 import { fitView, getFreeArea, openingView, revealTopic, Screen, ZOOM_STEP, zoomAt } from './utils/viewport';
 import BottomBar from './components/BottomBar';
 import CanvasControls from './components/CanvasControls';
-import EditTopicModal from './components/EditTopicModal';
 import Glass from './components/Glass';
 import Header, { PanelName } from './components/Header';
 import HelpModal from './components/HelpModal';
@@ -57,6 +57,7 @@ export default function App() {
     newNodeId,
     confirmNewNode,
     cancelNewNode,
+    restoreText,
     deleteNode,
     organizeActiveMap,
     setLineType,
@@ -69,13 +70,15 @@ export default function App() {
   // Modals & panels
   const [withBranch, setWithBranch] = useState(true);
   const [openPanel, setOpenPanel] = useState<PanelName | null>(null);
-  const [isEditingTextModalOpen, setIsEditingTextModalOpen] = useState(false);
-  const [editingNodeId, setEditingNodeId] = useState<string | null>(null);
-  const [editingNodeText, setEditingNodeText] = useState('');
+  /** The next time the style panel is drawn, its text takes the focus */
+  const isTextAskedRef = useRef(false);
   const [isHelpOpen, setIsHelpOpen] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const closePanel = () => setOpenPanel(null);
+  const closePanel = () => {
+    setOpenPanel(null);
+    finishText();
+  };
   /** The style panel is of the selected topic, and closes with it. The others stay as they are. */
   const closeStyle = () => setOpenPanel(panel => (panel === 'style' ? null : panel));
   const clearSelection = () => {
@@ -84,12 +87,14 @@ export default function App() {
   };
 
   const handleUndo = () => {
+    if (newNodeId) finishText();
     if (!undo()) return;
     motion.moveNext('enter');
     clearSelection();
   };
 
   const handleRedo = () => {
+    if (newNodeId) finishText();
     if (!redo()) return;
     motion.moveNext('enter');
     clearSelection();
@@ -176,25 +181,25 @@ export default function App() {
     if (deleteMap(mapId)) clearSelection();
   };
 
-  const startEditing = (nodeId: string, text: string) => {
-    setEditingNodeId(nodeId);
-    setEditingNodeText(text);
-    setIsEditingTextModalOpen(true);
+  /** The style panel opens where the text is, ready to write over it. */
+  const openText = (nodeId: string) => {
+    isTextAskedRef.current = true;
+    setSelectedNodeId(nodeId);
+    setOpenPanel('style');
+    redraw(); // it may already be open
   };
 
   /** What was on screen before a new topic, to go back to it if it is cancelled */
   const beforeNewRef = useRef({ selectedNodeId, viewport });
 
   const handleAddChildNode = (parentId: string) => {
+    finishText();
     const newChild = addChildNode(parentId);
     if (!newChild) return;
     motion.moveNext();
     beforeNewRef.current = { selectedNodeId, viewport };
 
-    closePanel();
-    setSelectedNodeId(newChild.id);
-    glideViewport(v => revealTopic(v, newChild, getScreen()));
-    startEditing(newChild.id, newChild.text);
+    openText(newChild.id); // which also brings it into sight
   };
 
   const handleDeleteNode = (nodeId: string) => {
@@ -205,32 +210,44 @@ export default function App() {
     closeStyle();
   };
 
-  const handleStartEditingText = (nodeId: string) => {
-    const node = activeMap?.nodes.find(n => n.id === nodeId);
-    if (node) startEditing(nodeId, node.text);
+  /** The new topic disappears, and everything goes back to what it was. */
+  const cancelNewTopic = () => {
+    cancelNewNode();
+    motion.moveNext();
+    setSelectedNodeId(beforeNewRef.current.selectedNodeId);
+    glideViewport(() => beforeNewRef.current.viewport);
+    setOpenPanel(null);
   };
 
-  const handleSaveNodeText = () => {
-    if (!editingNodeText.trim()) return closeTextEditor();
+  /** A topic is never left without text: it gets back the one it had. */
+  const endStep = () => {
+    if (newNodeId) return;
+    if (selectedNode && !selectedNode.text.trim() && restoreText(selectedNode.id)) motion.moveNext();
     endInteraction();
-    motion.moveNext(); // the neighbours make room for the text
-    if (editingNodeId === newNodeId) confirmNewNode(editingNodeText);
-    else if (editingNodeId) updateNodeProperties(editingNodeId, { text: editingNodeText });
-    setIsEditingTextModalOpen(false);
-    setEditingNodeId(null);
   };
 
-  /** Closes without saving. A topic that was being created disappears. */
-  const closeTextEditor = () => {
-    if (newNodeId) {
-      cancelNewNode();
-      motion.moveNext();
-      setSelectedNodeId(beforeNewRef.current.selectedNodeId);
-      glideViewport(() => beforeNewRef.current.viewport);
-    }
-    setIsEditingTextModalOpen(false);
-    setEditingNodeId(null);
+  /** What was being written is done. A new topic is kept, if it has any text. */
+  const finishText = () => {
+    if (newNodeId && !confirmNewNode()) cancelNewTopic();
+    endStep();
   };
+
+  // A new topic is confirmed before anything else is done, anywhere out of its panel
+  const finishTextRef = useRef(finishText);
+  finishTextRef.current = finishText;
+  useEffect(() => {
+    if (!newNodeId) return;
+    const handleLeave = (e: Event) => {
+      const isInPanel = e.target instanceof Element && e.target.closest('[data-covers="panel"]');
+      if (!isInPanel) finishTextRef.current();
+    };
+    document.addEventListener('pointerdown', handleLeave, true);
+    document.addEventListener('focusin', handleLeave);
+    return () => {
+      document.removeEventListener('pointerdown', handleLeave, true);
+      document.removeEventListener('focusin', handleLeave);
+    };
+  }, [newNodeId]);
 
   const handleAutoLayout = () => {
     const organizedNodes = organizeActiveMap();
@@ -259,8 +276,8 @@ export default function App() {
   const handleEscape = () => {
     if (isHelpOpen) {
       setIsHelpOpen(false);
-    } else if (isEditingTextModalOpen) {
-      closeTextEditor();
+    } else if (newNodeId) {
+      cancelNewTopic();
     } else if (visiblePanel) {
       closePanel();
     } else {
@@ -268,9 +285,11 @@ export default function App() {
     }
   };
 
+  useKeyboard(rootRef, status === 'ready');
   useShortcuts({
     selectedNodeId,
-    isModalOpen: isEditingTextModalOpen || isHelpOpen,
+    isModalOpen: isHelpOpen,
+    isWritingNew: newNodeId !== null,
     onUndo: handleUndo,
     onRedo: handleRedo,
     onEscape: handleEscape,
@@ -315,7 +334,7 @@ export default function App() {
           onDragEnd={endInteraction}
           onAddChildNode={handleAddChildNode}
           onDeleteNode={handleDeleteNode}
-          onStartEditing={handleStartEditingText}
+          onStartEditing={openText}
           onOpenStylePanel={nodeId => {
             setSelectedNodeId(nodeId);
             setOpenPanel('style');
@@ -387,7 +406,9 @@ export default function App() {
             paintNode(selectedNode.id, color, hasBranch && withBranch);
           }}
           onUpdateNode={updatedProps => updateNodeProperties(selectedNode.id, updatedProps)}
-          onInteractionEnd={endInteraction}
+          isTextAskedRef={isTextAskedRef}
+          onInteractionEnd={endStep}
+          onFinishText={finishText}
           onClose={closePanel}
         />
       )}
@@ -405,15 +426,6 @@ export default function App() {
         />
       )}
 
-      {isEditingTextModalOpen && editingNodeId && (
-        <EditTopicModal
-          text={editingNodeText}
-          onChangeText={setEditingNodeText}
-          onSave={handleSaveNodeText}
-          isNew={newNodeId !== null}
-          onClose={closeTextEditor}
-        />
-      )}
       {isHelpOpen && <HelpModal onClose={() => setIsHelpOpen(false)} />}
 
       {/* Outside the panels, which close before the file is chosen */}

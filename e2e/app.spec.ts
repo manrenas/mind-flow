@@ -10,7 +10,7 @@ test('cria um tópico e mantém-no depois de recarregar', async ({ page }) => {
 
   await page.locator('#node-root-node').click();
   await page.locator('.node-action-menu button').first().click();
-  await page.getByRole('textbox').last().fill('Tópico de teste');
+  await page.getByPlaceholder('Escreve o texto...').fill('Tópico de teste');
   await page.keyboard.press('Enter');
 
   await expect(topics).toHaveCount(14);

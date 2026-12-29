@@ -36,7 +36,7 @@ import {
   describeRestored,
 } from '../utils/messages';
 import { hasLegacyChanges, importLegacyChanges, isMigrated, LEGACY_KEY, migrate, withLock } from '../utils/migration';
-import { useHistory } from './useHistory';
+import { MapContent, useHistory } from './useHistory';
 import type { Notice } from './useNotices';
 import { useSaving } from './useSaving';
 
@@ -53,6 +53,13 @@ interface Deletion {
   wasActive: boolean;
   /** The other maps, as they were right after it */
   remaining: MindMap[];
+}
+
+/** A map with a topic that was not confirmed yet */
+interface Draft {
+  mapId: string;
+  nodeId: string;
+  nodes: MindMapNode[];
 }
 
 interface MapsOptions {
@@ -101,7 +108,12 @@ export function useMaps({ notices, notify, dismiss }: MapsOptions) {
    * The map with a topic that is still being written for the first time. Until it is confirmed
    * it only exists here: it is not stored, and undo knows nothing about it.
    */
-  const [draft, setDraft] = useState<{ mapId: string; nodeId: string; nodes: MindMapNode[] } | null>(null);
+  const [draft, setDraftState] = useState<Draft | null>(null);
+  const draftRef = useRef(draft);
+  const setDraft = (next: Draft | null) => {
+    draftRef.current = next;
+    setDraftState(next);
+  };
   const activeMap = draft && draft.mapId === savedMap?.id ? { ...savedMap, nodes: draft.nodes } : savedMap;
 
   const replaceMaps = (next: MindMap[]) => {
@@ -247,11 +259,24 @@ export function useMaps({ notices, notify, dismiss }: MapsOptions) {
     const mapId = activeMapIdRef.current;
     const content = history.move(mapId, by);
     if (!content) return false;
+    replaceContent(mapId, content);
+    return true;
+  };
+
+  /** Puts back something that came from the history, which already knows about it. */
+  const replaceContent = (mapId: string, content: MapContent) => {
     const prev = mapsRef.current;
     const next = prev.map(m => (m.id === mapId ? { ...m, ...content, updatedAt: new Date().toISOString() } : m));
     replaceMaps(next);
     saveChanges(prev, next);
-    return true;
+  };
+
+  /** Gives a topic the text it had before what is being written now, without a step to undo. */
+  const restoreText = (nodeId: string) => {
+    const mapId = activeMapIdRef.current;
+    const content = history.abandon(mapId, `${nodeId}:text`);
+    if (content) replaceContent(mapId, content);
+    return content !== null;
   };
 
   // Create a new empty mind map
@@ -411,6 +436,12 @@ export function useMaps({ notices, notify, dismiss }: MapsOptions) {
     const keys = Object.keys(updatedProps) as (keyof MindMapNode)[];
     if (!node || keys.every(key => node[key] === updatedProps[key])) return;
 
+    const draft = draftRef.current;
+    if (draft?.nodeId === nodeId) {
+      setDraft({ ...draft, nodes: editTopic(draft.nodes, nodeId, updatedProps) });
+      return;
+    }
+
     updateMapsState(prev => 
       prev.map(m => m.id === activeMapId ? {
         ...m,
@@ -462,14 +493,16 @@ export function useMaps({ notices, notify, dismiss }: MapsOptions) {
     return nodes.find(n => n.id === newChild.id)!;
   };
 
-  /** Keeps the new topic, with its text, as a single step. */
-  const confirmNewNode = (text: string) => {
-    if (!draft) return;
-    const nodes = editTopic(draft.nodes, draft.nodeId, { text });
-    updateMapsState(prev =>
-      prev.map(m => (m.id === draft.mapId ? { ...m, updatedAt: new Date().toISOString(), nodes } : m))
-    );
+  /** Keeps the new topic as a single step. Returns false when it has no text to be kept. */
+  const confirmNewNode = () => {
+    const draft = draftRef.current;
+    if (!draft) return true;
+    if (!draft.nodes.find(n => n.id === draft.nodeId)?.text.trim()) return false;
     setDraft(null);
+    updateMapsState(prev =>
+      prev.map(m => (m.id === draft.mapId ? { ...m, updatedAt: new Date().toISOString(), nodes: draft.nodes } : m))
+    );
+    return true;
   };
 
   /** The map goes back to exactly what it was: it never changed. */
@@ -580,6 +613,7 @@ export function useMaps({ notices, notify, dismiss }: MapsOptions) {
     newNodeId: draft?.nodeId ?? null,
     confirmNewNode,
     cancelNewNode,
+    restoreText,
     deleteNode,
     organizeActiveMap,
     setLineType,

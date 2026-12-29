@@ -3,6 +3,8 @@ import { useEffect } from 'react';
 interface Shortcuts {
   selectedNodeId: string | null;
   isModalOpen: boolean;
+  /** The text of a topic that is not in the map yet: undo there is the one of the browser */
+  isWritingNew: boolean;
   onUndo: () => void;
   onRedo: () => void;
   onEscape: () => void;
@@ -19,6 +21,7 @@ function isTypingTarget(target: EventTarget | null) {
 export function useShortcuts({
   selectedNodeId,
   isModalOpen,
+  isWritingNew,
   onUndo,
   onRedo,
   onEscape,
@@ -34,7 +37,7 @@ export function useShortcuts({
       }
 
       // A window is open: undo there is for its text, not for the map behind it
-      if (isModalOpen) return;
+      if (isModalOpen || (isWritingNew && isTypingTarget(e.target))) return;
 
       const mod = e.metaKey || e.ctrlKey;
       const key = e.key.toLowerCase();

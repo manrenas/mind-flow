@@ -1,4 +1,4 @@
-import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import React, { RefObject, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Bold, Italic } from 'lucide-react';
 import { MindMapNode } from '../types';
 import { textOn } from '../utils/color';
@@ -17,6 +17,10 @@ interface NodeDetailsPanelProps {
   onPaint: (color: string) => void;
   /** A slider was released, a colour was chosen or the text was left: what follows is another step */
   onInteractionEnd: () => void;
+  /** Set when the user asked to write the text: see TopicText */
+  isTextAskedRef: RefObject<boolean>;
+  /** The text was confirmed, or left */
+  onFinishText: () => void;
   onClose: () => void;
 }
 
@@ -75,6 +79,8 @@ export default function NodeDetailsPanel({
   onUpdateNode,
   onPaint,
   onInteractionEnd,
+  isTextAskedRef,
+  onFinishText,
   onClose,
 }: NodeDetailsPanelProps) {
   const panelRef = useRef<HTMLElement>(null);
@@ -113,7 +119,15 @@ export default function NodeDetailsPanel({
 
   // The root has no line to a parent
   const tabs: Tab[] = node.parentId === null ? ['Cor', 'Texto', 'Forma'] : ['Cor', 'Texto', 'Forma', 'Linha'];
-  const [chosenTab, setTab] = useState<Tab>('Cor');
+  const [chosenTab, setTab] = useState<Tab>(isTextAskedRef.current ? 'Texto' : 'Cor');
+  useLayoutEffect(() => {
+    if (isTextAskedRef.current) setTab('Texto');
+  });
+  const changeTab = (next: Tab) => {
+    if (next === tab) return;
+    onFinishText();
+    setTab(next);
+  };
   const tab = tabs.includes(chosenTab) ? chosenTab : 'Cor';
 
   const tabsRef = useSlidingPill(tab);
@@ -145,7 +159,7 @@ export default function NodeDetailsPanel({
     const step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
     if (!step) return;
     const next = tabs[(tabs.indexOf(tab) + step + tabs.length) % tabs.length];
-    setTab(next);
+    changeTab(next);
     document.getElementById(`separador-${next}`)?.focus();
   };
 
@@ -166,7 +180,7 @@ export default function NodeDetailsPanel({
             aria-selected={name === tab}
             aria-controls="separador"
             tabIndex={name === tab ? 0 : -1}
-            onClick={() => setTab(name)}
+            onClick={() => changeTab(name)}
             className={segment}
           >
             {name === tab && <Pill />}
@@ -189,7 +203,7 @@ export default function NodeDetailsPanel({
 
         {tab === 'Texto' && (
           <>
-            <TopicText text={node.text} onChange={text => onUpdateNode({ text })} />
+            <TopicText text={node.text} isAskedRef={isTextAskedRef} onChange={text => onUpdateNode({ text })} onConfirm={onClose} />
             <div className="flex gap-2">
               <button type="button" aria-pressed={node.isBold} onClick={() => onUpdateNode({ isBold: !node.isBold })} className={toggle}>
                 <Bold size={16} /> Negrito

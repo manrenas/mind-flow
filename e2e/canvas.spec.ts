@@ -166,7 +166,7 @@ test('um tópico novo não fica por cima de outro, nem depois de escrever muito'
   for (const parent of ['t1', 't2', 't1']) {
     await page.locator(`#node-${parent}`).click();
     await page.locator('.node-action-menu button').first().click();
-    await page.getByRole('textbox').last().fill('Um texto bem comprido para obrigar os vizinhos a afastarem-se daqui');
+    await page.getByPlaceholder('Escreve o texto...').fill('Um texto bem comprido para obrigar os vizinhos a afastarem-se daqui');
     await page.keyboard.press('Enter');
     await page.keyboard.press('Escape');
     await expectNoOverlap(page);

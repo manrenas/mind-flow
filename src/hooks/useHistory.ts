@@ -57,10 +57,19 @@ export function useHistory() {
     return content;
   };
 
+  /** Forgets the step that is still open, as if it had never begun. Returns what there was before it. */
+  const abandon = (mapId: string, interaction: string): MapContent | null => {
+    if (openRef.current !== `${mapId}/${interaction}`) return null;
+    endInteraction();
+    const { entries, index } = historiesRef.current.get(mapId)!;
+    update(mapId, { entries: entries.slice(0, index), index: index - 1 });
+    return entries[index - 1];
+  };
+
   const canMove = (mapId: string, by: 1 | -1) => {
     const history = histories.get(mapId);
     return !!history?.entries[history.index + by];
   };
 
-  return { record, endInteraction, move, canMove, forget: (mapId: string) => update(mapId, null) };
+  return { record, endInteraction, abandon, move, canMove, forget: (mapId: string) => update(mapId, null) };
 }

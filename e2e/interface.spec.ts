@@ -320,7 +320,7 @@ const SCREENS: typeof STATES = {
       },
     ])
   ),
-  'com a janela de texto': async page => {
+  'a escrever o texto': async page => {
     await page.locator('#node-c').dblclick();
     return page.locator('textarea');
   },

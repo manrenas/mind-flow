@@ -115,7 +115,7 @@ for (const [name, choose] of Object.entries(LOOKS)) {
     await check('ajuda');
     await page.keyboard.press('Escape');
     await page.locator('#node-branch-1').dblclick();
-    await check('janela de texto');
+    await check('a escrever o texto');
     expect(problems).toEqual({});
   });
 }
