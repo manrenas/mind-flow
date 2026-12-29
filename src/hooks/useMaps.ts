@@ -62,8 +62,12 @@ interface Draft {
   nodes: MindMapNode[];
 }
 
-/** Where each topic of a branch is when a drag starts */
-export type TopicPositions = Map<string, { x: number; y: number }>;
+interface Place {
+  x: number;
+  y: number;
+}
+/** Where each topic of a branch is seen when a drag starts, and where it is in the map */
+export type TopicPositions = Map<string, { seen: Place; final: Place }>;
 
 interface MapsOptions {
   notices: Notice[];
@@ -416,10 +420,10 @@ export function useMaps({ notices, notify, dismiss }: MapsOptions) {
    * `isAlone`: then it goes back to where it was at the start.
    */
   const moveTopic = (nodeId: string, start: TopicPositions, dx: number, dy: number, isAlone: boolean) => {
-    const from = start.get(nodeId);
+    const from = start.get(nodeId)?.seen;
     if (!from) return;
     // The same distance for all of the branch, so that nothing changes inside it
-    const [stepX, stepY] = [Math.round(from.x + dx) - from.x, Math.round(from.y + dy) - from.y];
+    const [stepX, stepY] = [Math.round(from.x + dx) - Math.round(from.x), Math.round(from.y + dy) - Math.round(from.y)];
     updateMapsState(prev =>
       prev.map(m => m.id === activeMapId ? {
         ...m,
@@ -427,7 +431,11 @@ export function useMaps({ notices, notify, dismiss }: MapsOptions) {
         nodes: m.nodes.map(n => {
           const place = start.get(n.id);
           if (!place) return n;
-          return isAlone && n.id !== nodeId ? { ...n, ...place } : { ...n, x: place.x + stepX, y: place.y + stepY };
+          const { seen, final } = place;
+          if (isAlone && n.id !== nodeId) return { ...n, x: final.x, y: final.y };
+          // Caught on its way, a topic is not in a whole number of pixels
+          const [x, y] = [seen.x === final.x ? seen.x : Math.round(seen.x), seen.y === final.y ? seen.y : Math.round(seen.y)];
+          return { ...n, x: x + stepX, y: y + stepY };
         })
       } : m),
       `drag:${nodeId}`

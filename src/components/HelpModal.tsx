@@ -40,7 +40,7 @@ export default function HelpModal({ onClose }: { onClose: () => void }) {
           <ul className="list-disc pl-5 space-y-1">
             <li>Toca num tópico para o selecionar. Aparece um menu para adicionar, editar, mudar o estilo ou eliminar.</li>
             <li>Toca duas vezes num tópico para mudar o texto. <Key>Enter</Key> confirma e <Key>Shift+Enter</Key> muda de linha.</li>
-            <li>Arrasta um tópico para o mover com o seu ramo. Com <Key>Alt</Key>, move-se só ele.</li>
+            <li>Arrasta um tópico para o mover com todo o ramo. Com <Key>Alt</Key>, move-se só ele.</li>
             <li><strong>Adicionar</strong>, na barra de baixo, junta um tópico ao que está selecionado, ou ao principal se não houver nenhum.</li>
           </ul>
         </Topic>

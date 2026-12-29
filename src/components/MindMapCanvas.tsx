@@ -1,12 +1,11 @@
-import React, { useRef, useState, useEffect } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { MindMapNode, ViewportState } from '../types';
 import { MapMotion, toTransform } from '../hooks/useMapMotion';
 import type { TopicPositions } from '../hooks/useMaps';
-import { getConnectorPath } from '../utils/connector';
 import { getDescendants } from '../utils/layout';
-import { FONT_FAMILY, measureTopic } from '../utils/measure';
-import { DEFAULT_LINE_COLOR } from '../utils/palette';
+import { measureTopic } from '../utils/measure';
 import { Screen, zoomAt } from '../utils/viewport';
+import { Connector, Topic } from './Topic';
 import TopicMenu from './TopicMenu';
 
 interface MindMapCanvasProps {
@@ -86,8 +85,7 @@ export default function MindMapCanvas({
 
     const handleWheel = (e: WheelEvent) => {
       e.preventDefault();
-      const { stop, setViewport } = motionRef.current;
-      stop();
+      const { setViewport } = motionRef.current; // it goes on from what is seen, also if the camera was moving
       const rect = container.getBoundingClientRect();
       const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? rect.height : 1;
       let deltaX = e.deltaX * unit;
@@ -114,7 +112,7 @@ export default function MindMapCanvas({
     if (target.closest('.mind-map-node') || target.closest('.node-action-menu')) {
       return;
     }
-    motion.stop();
+    motion.stopCamera();
     const { x, y } = motion.getShownViewport();
 
     pointerRef.current = {
@@ -129,15 +127,18 @@ export default function MindMapCanvas({
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
   };
 
-  const handleNodePointerDown = (e: React.PointerEvent, node: MindMapNode) => {
+  const readBranch = (nodeId: string) => getDescendants(nodes, nodeId).add(nodeId);
+
+  const handleNodePointerDown = (e: React.PointerEvent, nodeId: string) => {
     e.stopPropagation();
-    motion.stop();
-    onSelectNode(node.id);
+    motion.stopCamera();
+    motion.hold(readBranch(nodeId));
+    onSelectNode(nodeId);
 
     pointerRef.current = {
       kind: 'node',
       pointerId: e.pointerId,
-      nodeId: node.id,
+      nodeId,
       startX: e.clientX,
       startY: e.clientY,
       start: null,
@@ -167,8 +168,10 @@ export default function MindMapCanvas({
 
     if (!active.start) {
       if (distance < DRAG_THRESHOLD_PX) return;
-      const branch = getDescendants(nodes, active.nodeId).add(active.nodeId);
-      active.start = new Map(nodes.filter(n => branch.has(n.id)).map(({ id, x, y }) => [id, { x, y }]));
+      // From where it is seen: it may have been caught on its way to another place
+      const branch = readBranch(active.nodeId);
+      active.start = new Map(nodes.filter(n => branch.has(n.id)).map(n => [n.id, { seen: motion.getShown(n), final: n }]));
+      motion.release();
       setIsDraggingNode(true);
     }
 
@@ -181,6 +184,7 @@ export default function MindMapCanvas({
     if (!active || active.pointerId !== e.pointerId) return;
 
     pointerRef.current = null;
+    motion.release();
     // A tap on the empty canvas takes the selection away; moving the map does not
     if (active.kind === 'pan' && e.type === 'pointerup' && Math.hypot(e.clientX - active.startX, e.clientY - active.startY) < DRAG_THRESHOLD_PX) {
       onSelectNode(null);
@@ -209,7 +213,8 @@ export default function MindMapCanvas({
 
   const handleTouchStart = (e: React.TouchEvent) => {
     if (e.touches.length !== 2) return;
-    motion.stop();
+    motion.release();
+    motion.stopCamera();
     pinchRef.current = readPinch(e.touches);
     // The first finger had started to move the map or a topic
     pointerRef.current = null;
@@ -233,6 +238,13 @@ export default function MindMapCanvas({
   const handleTouchEnd = () => {
     pinchRef.current = null;
   };
+
+  // Always the same functions, so that the topics are not drawn again without need
+  const latestRef = useRef({ handleNodePointerDown, onStartEditing });
+  latestRef.current = { handleNodePointerDown, onStartEditing };
+  const onPress = useCallback((e: React.PointerEvent, id: string) => latestRef.current.handleNodePointerDown(e, id), []);
+  const onEdit = useCallback((id: string) => latestRef.current.onStartEditing(id), []);
+  const byId = useMemo(() => new Map(nodes.map(n => [n.id, n])), [nodes]);
 
   const selectedNode = nodes.find(n => n.id === selectedNodeId);
 
@@ -266,74 +278,32 @@ export default function MindMapCanvas({
       >
         <svg className="absolute overflow-visible pointer-events-none" style={{ left: 0, top: 0 }}>
           {nodes.map(node => {
-            if (node.parentId === null) return null;
-            const parent = nodes.find(n => n.id === node.parentId);
-            if (!parent) return null;
-
+            const parent = node.parentId === null ? undefined : byId.get(node.parentId);
             return (
-              <path
-                key={`line-${node.id}`}
-                data-line={node.id}
-                d={getConnectorPath(parent, node, lineType)}
-                fill={node.lineColor || DEFAULT_LINE_COLOR}
-              />
+              parent && (
+                <Connector
+                  key={node.id}
+                  parent={parent}
+                  topic={node}
+                  lineType={lineType}
+                  parentSize={measureTopic(parent)}
+                  size={measureTopic(node)}
+                />
+              )
             );
           })}
         </svg>
 
-        {nodes.map(node => {
-          const isSelected = node.id === selectedNodeId;
-          const size = measureTopic(node);
-
-          return (
-            <div
-              key={node.id}
-              data-topic={node.id}
-              className="absolute mind-map-node select-none"
-              style={{
-                left: node.x,
-                top: node.y,
-                transform: 'translate(-50%, -50%)',
-                zIndex: isSelected ? 50 : 10,
-              }}
-            >
-              <div
-                onPointerDown={e => handleNodePointerDown(e, node)}
-                onDoubleClick={e => {
-                  e.stopPropagation();
-                  onStartEditing(node.id);
-                }}
-                className={`
-                  shadow-md text-center select-none cursor-pointer flex flex-col justify-center items-center relative
-                  topic outline-3 ${isSelected ? 'outline-offset-4 outline-accent' : 'outline-offset-0 outline-transparent hover:shadow-lg'}
-                `}
-                style={{
-                  width: size.width,
-                  height: size.height,
-                  borderWidth: size.borderWidth,
-                  borderStyle: node.shape === 'cloud' ? 'dashed' : 'solid',
-                  borderRadius: size.radius,
-                  fontFamily: FONT_FAMILY,
-                  lineHeight: `${size.lineHeight}px`,
-                  backgroundColor: node.color,
-                  color: node.textColor,
-                  borderColor: node.borderColor,
-                  fontSize: `${node.fontSize}px`,
-                  fontWeight: node.isBold ? '700' : '400',
-                  fontStyle: node.isItalic ? 'italic' : 'normal',
-                }}
-                id={`node-${node.id}`}
-              >
-                {/* Already broken into lines by measureTopic: the browser must not wrap again */}
-                {size.lines.map((line, i) => (
-                  <span key={i} className="block whitespace-pre pointer-events-none">
-                    {line || '\u200b'}
-                  </span>
-                ))}
-              </div>
-            </div>
-          );
-        })}
+        {nodes.map(node => (
+          <Topic
+            key={node.id}
+            topic={node}
+            size={measureTopic(node)}
+            isSelected={node.id === selectedNodeId}
+            onPress={onPress}
+            onEdit={onEdit}
+          />
+        ))}
       </div>
 
       {selectedNode && (

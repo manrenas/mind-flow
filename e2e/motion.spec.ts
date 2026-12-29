@@ -24,6 +24,8 @@ const readActive = (page: Page) =>
 const slowDown = (page: Page, tokens = '--rapido: 1.7s; --medio: 3.2s; --mapa: 4.2s;') =>
   page.addStyleTag({ content: `:root:root { ${tokens} }` });
 
+test.use({ contextOptions: { reducedMotion: 'no-preference' } });
+
 test.beforeEach(async ({ page, context }) => {
   await context.route(/^https?:\/\/(?!localhost)/, route => route.abort());
   await seedLegacy(context, [makeMap('um', { nodes: NODES }), makeMap('dois')]);
@@ -100,13 +102,20 @@ const readSaved = async (page: Page) => {
 };
 
 test('a meio de "Organizar", o estado, a gravação e a exportação já têm as posições finais', async ({ page }) => {
-  await slowDown(page, '--mapa: 4.2s;');
+  await slowDown(page, '--mapa: 8s;');
   await organize(page);
   await isMoving(page);
   const downloading = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Exportar' }).click();
   await page.getByRole('button', { name: /SVG/ }).click();
   const exported = await readFile((await (await downloading).path())!, 'utf8');
+  const savePNG = async () => {
+    const saving = page.waitForEvent('download');
+    await page.getByRole('button', { name: 'Exportar' }).click();
+    await page.getByRole('button', { name: /PNG/ }).click();
+    return (await readFile((await (await saving).path())!)).toString('base64');
+  };
+  const png = await savePNG();
   const during = await readPlaces(page);
   await isMoving(page);
   const saved = await readSaved(page);
@@ -122,25 +131,31 @@ test('a meio de "Organizar", o estado, a gravação e a exportação já têm as
   await page.getByRole('button', { name: 'Exportar' }).click();
   await page.getByRole('button', { name: /SVG/ }).click();
   expect(await readFile((await (await again).path())!, 'utf8')).toBe(exported);
+  expect((await savePNG()) === png).toBe(true);
   const lines = await page.locator('[data-line]').evaluateAll(all => all.map(l => l.getAttribute('d')));
   lines.forEach(d => expect(exported).toContain(`d="${d}"`));
 });
 
-test('as ligações acompanham os tópicos em cada fotograma', async ({ page }) => {
-  await slowDown(page);
-  await organize(page);
-  await isMoving(page);
-  await page.waitForTimeout(300);
-  const { off, paths } = await page.evaluate(() => {
-    const paths = [...document.querySelectorAll<SVGPathElement>('[data-line]')];
-    const off = paths.filter(path => {
-      const box = document.getElementById(`node-${path.dataset.line}`)!.getBoundingClientRect();
-      const line = path.getBoundingClientRect();
-      return line.right < box.left - 1 || line.left > box.right + 1 || line.bottom < box.top - 1 || line.top > box.bottom + 1;
-    });
-    return { off: off.length, paths: paths.length };
+test('as ligações tocam nos tópicos em todos os fotogramas', async ({ page }) => {
+  await page.getByRole('button', { name: 'Desfazer' }).waitFor();
+  const { frames, off } = await page.evaluate(async () => {
+    const touches = (a: DOMRect, b: DOMRect) => a.left <= b.right + 1 && b.left <= a.right + 1 && a.top <= b.bottom + 1 && b.top <= a.bottom + 1;
+    [...document.querySelectorAll<HTMLElement>('nav button')].find(b => b.textContent === 'Organizar')!.click();
+    let [frames, off] = [0, 0];
+    do {
+      await new Promise(requestAnimationFrame);
+      frames++;
+      for (const line of document.querySelectorAll<SVGPathElement>('[data-line]')) {
+        const id = line.dataset.line!;
+        const parent = { a: 'r', b: 'r', a1: 'a', a2: 'a' }[id]!;
+        for (const end of [id, parent]) {
+          if (!touches(line.getBoundingClientRect(), document.getElementById(`node-${end}`)!.getBoundingClientRect())) off++;
+        }
+      }
+    } while (document.querySelector('[data-moving]'));
+    return { frames, off };
   });
-  expect(paths).toBe(4);
+  expect(frames).toBeGreaterThan(8);
   expect(off).toBe(0);
 });
 
@@ -195,11 +210,6 @@ test('ao abrir um mapa, os ramos crescem da raiz', async ({ page }) => {
   const places = await readPlaces(page);
   for (const p of places) expect(Math.hypot(p.seenX, p.seenY)).toBeLessThan(Math.hypot(p.x, p.y) + 0.01);
   expect(toPlaces(places)).toEqual(toPlaces(NODES));
-  // Agarrar um tópico acaba logo com a animação
-  await page.locator('#node-r').hover();
-  await page.mouse.down();
-  await expect(page.locator('[data-moving]')).toHaveCount(0);
-  (await readPlaces(page)).forEach(p => expect([p.seenX, p.seenY]).toEqual([p.x, p.y]));
 });
 
 test('não há um render do React por fotograma', async ({ page }) => {
@@ -271,33 +281,231 @@ test('a câmara desliza em "Ajustar", com o menu do tópico atrás', async ({ pa
   await page.addStyleTag({ content: ':root:root:root { --mapa: .1s }' });
 });
 
-for (const [name, act] of Object.entries({
-  roda: async (page: Page) => page.mouse.wheel(0, 50),
-  arrastar: async (page: Page) => {
-    await page.mouse.down();
-    await page.mouse.move(400, 450);
-  },
-})) {
-  test(`${name}: responde na hora e interrompe a câmara e os tópicos`, async ({ page }) => {
-    await page.mouse.move(400, 500);
-    await page.mouse.wheel(500, 300);
-    await slowDown(page);
-    await organize(page);
-    await isMoving(page);
+const isClose = (a: Record<string, number>, b: Record<string, number>, precision = 1) => {
+  for (const key of Object.keys(b)) expect(a[key], key).toBeCloseTo(b[key], precision);
+};
+/** Guarda a câmara que se vê no instante de cada gesto, antes de a app o receber */
+const watchCamera = (page: Page, type: string) =>
+  page.evaluate(type => {
+    const layer = document.querySelector<HTMLElement>('#mindmap-main-canvas > div')!;
+    const read = () => {
+      const m = new DOMMatrix(layer.style.transform);
+      return { x: m.e, y: m.f, zoom: m.a };
+    };
+    window.addEventListener(type, () => ((window as any).atGesture ??= read()), true);
+  }, type);
+const atGesture = (page: Page) => page.evaluate(() => (window as any).atGesture as { x: number; y: number; zoom: number });
+
+/** Deixa o mapa longe e manda-o voltar, muito devagar. "Organizar" também põe os tópicos a andar. */
+async function startMoving(page: Page, how: typeof organize) {
+  await page.mouse.move(400, 500);
+  await page.mouse.wheel(300, 200);
+  await settled(page);
+  await slowDown(page);
+  await how(page);
+  await isMoving(page);
+  await page.waitForTimeout(200);
+}
+
+test('a roda interrompe a câmara sem salto, e os tópicos acabam o seu caminho', async ({ page }) => {
+  await startMoving(page, organize);
+  await watchCamera(page, 'wheel');
+  await page.mouse.move(400, 500);
+  await page.mouse.wheel(10, 50);
+  await expect.poll(() => atGesture(page)).toBeTruthy();
+  const before = await atGesture(page);
+  await page.waitForTimeout(150);
+  isClose(await readCamera(page), { x: before.x - 10, y: before.y - 50, zoom: before.zoom });
+  await isMoving(page); // os tópicos
+  const [one, two] = [await readPlaces(page), (await page.waitForTimeout(150), await readPlaces(page))];
+  expect(two).not.toEqual(one);
+  isClose(await readCamera(page), { x: before.x - 10, y: before.y - 50 });
+  await settled(page);
+  (await readPlaces(page)).forEach(p => expect([p.seenX, p.seenY]).toEqual([p.x, p.y]));
+});
+
+test('arrastar o fundo a meio de "Ajustar" segue o dedo, sem salto', async ({ page }) => {
+  await startMoving(page, fit);
+  await watchCamera(page, 'pointerdown');
+  await page.mouse.move(400, 600);
+  await page.mouse.down();
+  const before = await atGesture(page);
+  for (const [x, y] of [[401, 600], [420, 590], [470, 560]]) {
+    await page.mouse.move(x, y);
+    await expect.poll(async () => (await readCamera(page)).x).toBeCloseTo(before.x + x - 400, 1);
+    isClose(await readCamera(page), { y: before.y + y - 600, zoom: before.zoom });
+  }
+  await page.mouse.up();
+  await expect(page.locator('[data-moving]')).toHaveCount(0);
+  isClose(await readCamera(page), { x: before.x + 70, y: before.y - 40, zoom: before.zoom });
+});
+
+test.describe('com dois dedos', () => {
+  test.use({ hasTouch: true });
+
+  test('a pinça interrompe a câmara sem salto, e amplia a partir do que se vê', async ({ page }) => {
+    await startMoving(page, fit);
+    await watchCamera(page, 'touchstart');
+    const client = await page.context().newCDPSession(page);
+    const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', points: number[][]) =>
+      client.send('Input.dispatchTouchEvent', { type, touchPoints: points.map(([x, y], id) => ({ x, y, id })) });
+    await touch('touchStart', [[350, 600], [450, 600]]);
+    const before = await atGesture(page);
+    isClose(await readCamera(page), before); // parou onde estava
     await page.waitForTimeout(150);
-    await page.mouse.move(400, 500);
-    const before = await readCamera(page);
-    await act(page);
+    isClose(await readCamera(page), before);
+    // Os dedos afastam-se de 100 para 150 px, com o meio no mesmo sítio
+    await touch('touchMove', [[325, 600], [475, 600]]);
+    const after = { zoom: before.zoom * 1.5, x: 400 - (400 - before.x) * 1.5, y: 600 - (600 - before.y) * 1.5 };
+    await expect.poll(async () => (await readCamera(page)).zoom).toBeCloseTo(after.zoom, 2);
+    isClose(await readCamera(page), after, 0);
+    await touch('touchEnd', []);
+    await page.waitForTimeout(150);
+    isClose(await readCamera(page), after, 0); // e a animação não volta
     await expect(page.locator('[data-moving]')).toHaveCount(0);
-    const after = await readCamera(page);
-    // Continua de onde se via (a câmara andou um pouco entre a leitura e o gesto), sem saltar para o destino
-    expect(Math.abs(after.x - before.x)).toBeLessThan(60);
-    (await readPlaces(page)).forEach(p => expect([p.seenX, p.seenY]).toEqual([p.x, p.y]));
-    await page.waitForTimeout(200);
-    expect(await readCamera(page)).toEqual(after);
-    await page.mouse.up();
+  });
+});
+
+test('agarrar um ramo a meio de "Organizar" parte de onde ele se vê, sem saltos', async ({ page }) => {
+  await slowDown(page);
+  await organize(page);
+  await isMoving(page);
+  await page.waitForTimeout(250);
+  const readSeen = async () => Object.fromEntries((await readPlaces(page)).map(p => [p.id, [p.seenX, p.seenY]])) as Record<string, number[]>;
+  // O tópico anda: agarra-se onde ele estiver nesse instante
+  const box = (await page.locator('#node-a').boundingBox())!;
+  const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  const caught = await readSeen();
+  await page.waitForTimeout(200);
+  const waited = await readSeen();
+  for (const id of ['a', 'a1', 'a2']) expect(waited[id]).toEqual(caught[id]); // espera pelo dedo
+  expect(waited.b).not.toEqual(caught.b); // o resto continua
+
+  const { zoom } = await readCamera(page);
+  for (const [dx, dy] of [[8, 0], [30, 20], [60, -40]]) {
+    await page.mouse.move(x + dx, y + dy);
+    await expect.poll(async () => Math.abs((await readSeen()).a[0] - caught.a[0] - dx / zoom)).toBeLessThan(1.5);
+    const seen = await readSeen();
+    for (const id of ['a', 'a1', 'a2']) {
+      expect(Math.abs(seen[id][0] - caught[id][0] - dx / zoom)).toBeLessThan(1.5);
+      expect(Math.abs(seen[id][1] - caught[id][1] - dy / zoom)).toBeLessThan(1.5);
+    }
+  }
+  await page.mouse.up();
+  await settled(page);
+  const places = await readPlaces(page);
+  places.forEach(p => expect([p.seenX, p.seenY]).toEqual([p.x, p.y]));
+  expect(await readSaved(page)).toEqual(toPlaces(places));
+  // Arrastar foi um passo, e organizar outro
+  await page.getByRole('button', { name: 'Desfazer' }).click();
+  await page.getByRole('button', { name: 'Desfazer' }).click();
+  expect(await readSaved(page)).toEqual(toPlaces(NODES));
+});
+
+test('tocar num tópico a meio do caminho não o prende: acaba por chegar', async ({ page }) => {
+  await slowDown(page, '--mapa: 1.5s;');
+  await organize(page);
+  await isMoving(page);
+  await page.locator('#node-a').click({ force: true });
+  await settled(page);
+  (await readPlaces(page)).forEach(p => expect([p.seenX, p.seenY]).toEqual([p.x, p.y]));
+});
+
+for (const [width, height] of [[390, 780], [1280, 800]] as const) {
+  test(`a ${width} px, o tópico novo nasce à vista, com o painel aberto`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await fit(page);
+    await settled(page);
+    await page.locator('#node-b').click();
+    await settled(page);
+    await slowDown(page, '--mapa: 1.2s; --medio: .9s;');
+    const parent = (await readPlaces(page)).find(p => p.id === 'b')!;
+    await page.getByRole('button', { name: 'Adicionar', exact: true }).click();
+    const first = (await readPlaces(page)).at(-1)!;
+    expect(Math.hypot(first.seenX - parent.x, first.seenY - parent.y)).toBeLessThan(Math.hypot(first.x - parent.x, first.y - parent.y));
+    // Em cada fotograma está dentro do ecrã, e o painel não o tapa
+    const seen = await page.evaluate(async () => {
+      const frames: { isInside: boolean; isCovered: boolean }[] = [];
+      while (document.querySelector('[data-moving]')) {
+        const topic = [...document.querySelectorAll<HTMLElement>('[data-topic]')].at(-1)!.firstElementChild!.getBoundingClientRect();
+        const panel = document.querySelector('[data-covers=panel]')!.getBoundingClientRect();
+        const [x, y] = [(topic.left + topic.right) / 2, (topic.top + topic.bottom) / 2];
+        frames.push({
+          isInside: topic.left >= 0 && topic.right <= innerWidth && topic.top >= 0 && topic.bottom <= innerHeight,
+          isCovered: x > panel.left && x < panel.right && y > panel.top && y < panel.bottom,
+        });
+        await new Promise(requestAnimationFrame);
+      }
+      return frames;
+    });
+    expect(seen.length).toBeGreaterThan(10);
+    expect(seen.filter(f => !f.isInside)).toEqual([]);
+    // Só nos primeiros instantes, ainda quase transparente, pode o painel passar-lhe por cima ao subir
+    expect(seen.filter(f => f.isCovered).length / seen.length).toBeLessThan(0.06);
+    expect(seen.slice(Math.ceil(seen.length * 0.06)).some(f => f.isCovered)).toBe(false);
+    await expect(page.getByPlaceholder('Escreve o texto...')).toBeFocused();
+    await settled(page);
+    const [born, panel] = [(await topics(page).last().boundingBox())!, (await page.getByRole('complementary').boundingBox())!];
+    if (width < 768) expect(born.y + born.height).toBeLessThan(panel.y);
+    else expect(born.x + born.width).toBeLessThan(panel.x);
   });
 }
+
+test('abrir e fechar um painel depressa, 5 vezes, não deixa nenhum preso', async ({ page }) => {
+  for (const name of ['Aparência', 'Exportar']) {
+    for (let i = 0; i < 5; i++) {
+      await page.getByRole('button', { name }).click();
+      await page.keyboard.press('Escape');
+    }
+  }
+  await expect(page.locator('aside')).toHaveCount(0);
+  await expect(page.locator('[data-leaving]')).toHaveCount(0);
+  await openList(page);
+  await expect(page.locator('aside')).toHaveCount(1);
+});
+
+for (const [width, height] of [[360, 740], [390, 780]] as const) {
+  test(`a ${width} px, trocar de separador mantém o tópico visível`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await page.locator('#node-b').click();
+    await page.getByRole('button', { name: 'Estilo do tópico' }).click();
+    for (const name of ['Forma', 'Texto', 'Linha', 'Cor']) {
+      await page.getByRole('tab', { name }).click();
+      await settled(page);
+      const [topic, panel] = [(await page.locator('#node-b').boundingBox())!, (await page.getByRole('complementary').boundingBox())!];
+      const header = (await page.locator('header').boundingBox())!;
+      expect(topic.y).toBeGreaterThan(header.y + header.height);
+      expect(topic.y + topic.height).toBeLessThan(panel.y);
+      expect(topic.x).toBeGreaterThanOrEqual(0);
+      expect(topic.x + topic.width).toBeLessThanOrEqual(width);
+    }
+  });
+}
+
+test('ao mudar o tamanho da letra, o tópico muda na hora e só os vizinhos deslizam', async ({ page }) => {
+  await page.locator('#node-a1').click();
+  await page.getByRole('button', { name: 'Estilo do tópico' }).click();
+  await page.getByRole('tab', { name: 'Texto' }).click();
+  await settled(page);
+  await slowDown(page);
+  await page.getByPlaceholder('Escreve o texto...').fill('1\n2\n3\n4\n5\n6');
+  await isMoving(page);
+  const places = await readPlaces(page);
+  const [own, neighbour] = ['a1', 'a2'].map(id => places.find(p => p.id === id)!);
+  expect([own.seenX, own.seenY]).toEqual([own.x, own.y]);
+  expect(neighbour.seenY).toBeLessThan(neighbour.y - 5);
+});
+
+test('arrastar um seletor de cor muda a app na hora', async ({ page }) => {
+  await page.getByRole('button', { name: 'Aparência' }).click();
+  await page.getByRole('button', { name: 'Noite' }).click();
+  await settled(page);
+  await slowDown(page, '--tema: 5s;');
+  await page.getByLabel('Cor do fundo').fill('#204060');
+  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(32, 64, 96)', { timeout: 500 });
+});
 
 test('a câmara desliza para mostrar o tópico que o painel ia tapar', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 780 });

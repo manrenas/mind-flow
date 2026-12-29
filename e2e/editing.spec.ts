@@ -3,7 +3,8 @@ import { dump, saveState, settled, topics } from './helpers';
 
 const panel = (page: Page) => page.getByRole('complementary', { name: 'Estilo do tópico' });
 const field = (page: Page) => panel(page).getByRole('textbox', { name: 'Texto do tópico' });
-const undo = (page: Page) => page.getByRole('button', { name: 'Desfazer' });
+// No telemóvel, a barra fica escondida atrás do painel
+const undo = (page: Page) => page.locator('nav button[title=Desfazer]');
 const tab = (page: Page, name: string) => panel(page).getByRole('tab', { name });
 const topic = (page: Page, text: RegExp) => topics(page).filter({ hasText: text });
 /** Onde está cada tópico no mapa, e o que se vê do mapa */

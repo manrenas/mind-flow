@@ -49,6 +49,8 @@ export function useMapMotion({ map }: MapMotionOptions) {
     /** How far each topic that moves was from its place at the start, and is now */
     from: new Map<string, Point>(),
     offsets: new Map<string, Point>(),
+    /** Under the finger: they wait where they are */
+    held: new Set<string>(),
     start: null as number | null,
     duration: 0,
     frame: 0,
@@ -101,8 +103,10 @@ export function useMapMotion({ map }: MapMotionOptions) {
     }
     if (state.from.size > 0) {
       const left = readLeft((state.start ??= now), state.duration);
-      if (left < 0.0005) return land();
-      state.from.forEach(({ x, y }, id) => state.offsets.set(id, { x: x * left, y: y * left }));
+      if (left < 0.0005 && state.held.size === 0) return land();
+      state.from.forEach(({ x, y }, id) => {
+        if (!state.held.has(id)) state.offsets.set(id, { x: x * left, y: y * left });
+      });
       draw();
     }
     keepMoving();
@@ -141,10 +145,21 @@ export function useMapMotion({ map }: MapMotionOptions) {
     keepMoving();
   };
 
-  /** The hand takes over: the topics go to their places, and the camera stays where it is. */
-  const stop = () => {
-    land();
+  /** The hand takes over the camera. The topics may finish their way. */
+  const stopCamera = () => {
     if (state.camera) setViewport(shown => shown);
+  };
+
+  /** A finger is on these topics: if they were moving, they wait for it. */
+  const hold = (ids: Set<string>) => {
+    state.held = new Set([...ids].filter(id => state.from.has(id)));
+  };
+
+  /** The finger is gone, or starts to drag: what is not dragged goes on from where it is. */
+  const release = () => {
+    if (state.held.size === 0) return;
+    state.held = new Set();
+    start(new Map(state.offsets), 'mapa');
   };
 
   /** All the topics go at once to their places. */
@@ -289,7 +304,7 @@ export function useMapMotion({ map }: MapMotionOptions) {
     };
   }, []);
 
-  return { layerRef, followRef, viewport, setViewport, glideViewport, getShown, getShownViewport, moveNext, startWave, stop };
+  return { layerRef, followRef, viewport, setViewport, glideViewport, getShown, getShownViewport, moveNext, startWave, stopCamera, hold, release };
 }
 
 export type MapMotion = ReturnType<typeof useMapMotion>;
