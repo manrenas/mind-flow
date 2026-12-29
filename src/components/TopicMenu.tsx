@@ -1,6 +1,8 @@
 import React, { useLayoutEffect, useRef } from 'react';
-import { Edit3, Palette, Plus, Trash } from 'lucide-react';
+import { Pencil, Plus, Trash } from 'lucide-react';
 import { MindMapNode, ViewportState } from '../types';
+import { iconButton } from './controls';
+import Glass from './Glass';
 import { placeMenu, Screen } from '../utils/viewport';
 
 interface TopicMenuProps {
@@ -19,7 +21,7 @@ interface TopicMenuProps {
  * screen is always the same, and it stays inside the canvas wherever the topic is.
  */
 export default function TopicMenu({ topic, isHiddenInPhone, viewport, getScreen, onAddChild, onEdit, onOpenStyle, onDelete }: TopicMenuProps) {
-  const menuRef = useRef<HTMLDivElement>(null);
+  const menuRef = useRef<HTMLElement>(null);
   const placeRef = useRef(() => {});
 
   // Its position needs its real size, so it is only set after rendering and before painting
@@ -48,38 +50,33 @@ export default function TopicMenu({ topic, isHiddenInPhone, viewport, getScreen,
   }, []);
 
   const actions = [
-    { label: 'Adicionar tópico', Icon: Plus, onClick: onAddChild, colors: 'bg-soft hover:bg-soft text-ink' },
-    { label: 'Editar texto', Icon: Edit3, onClick: onEdit, colors: 'bg-soft hover:bg-soft text-ink' },
-    { label: 'Estilo do tópico', Icon: Palette, onClick: onOpenStyle, colors: 'bg-soft hover:bg-soft text-ink' },
+    { label: 'Adicionar tópico', icon: <Plus size={20} />, onClick: onAddChild },
+    { label: 'Editar texto', icon: <Pencil size={18} />, onClick: onEdit },
+    {
+      label: 'Estilo do tópico',
+      icon: <span className="size-6 rounded-full ring-2 ring-pane outline-1 outline-offset-2 outline-line" style={{ backgroundColor: topic.color }} />,
+      onClick: onOpenStyle,
+    },
   ];
   if (topic.parentId !== null) {
-    actions.push({ label: 'Eliminar tópico', Icon: Trash, onClick: onDelete, colors: 'bg-soft hover:bg-soft text-ink' });
+    actions.push({ label: 'Eliminar tópico', icon: <Trash size={18} />, onClick: onDelete });
   }
 
   // The canvas must not take a press on the menu as the start of a drag
   const stopPointer = (e: React.SyntheticEvent) => e.stopPropagation();
 
   return (
-    <div
+    <Glass
       ref={menuRef}
-      className={`node-action-menu absolute z-20 flex items-center bg-pane border border-line shadow-xl rounded-full px-2 py-1.5 gap-1.5 ${
-        isHiddenInPhone ? 'phone:hidden' : ''
-      }`}
+      className={`node-action-menu absolute z-20 flex items-center p-1 gap-0.5 ${isHiddenInPhone ? 'phone:hidden' : ''}`}
       onPointerDown={stopPointer}
       onPointerUp={stopPointer}
     >
-      {actions.map(({ label, Icon, onClick, colors }) => (
-        <button
-          key={label}
-          type="button"
-          onClick={onClick}
-          className={`size-8 any-pointer-coarse:size-11 shrink-0 flex items-center justify-center rounded-full transition-colors ${colors}`}
-          title={label}
-          aria-label={label}
-        >
-          <Icon size={16} />
+      {actions.map(({ label, icon, onClick }) => (
+        <button key={label} type="button" onClick={onClick} className={iconButton} title={label} aria-label={label}>
+          {icon}
         </button>
       ))}
-    </div>
+    </Glass>
   );
 }

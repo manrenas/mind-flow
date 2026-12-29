@@ -88,13 +88,29 @@ for (const [width, height] of SIZES) {
 
       const boxes = await readBoxes(page, 'header, nav[aria-label="Ações do mapa"]');
       expect(boxes.length).toBeGreaterThanOrEqual(3);
-      // No telemóvel, o painel de estilo fica no lugar da barra
-      await expect(bar(page)).toBeVisible({ visible: isPhone(width, height) && state !== 'com o painel de estilo' });
+      // No telemóvel, um painel fica no lugar da barra
+      const hasPanel = (await page.locator('[data-covers="panel"]').count()) > 0;
+      await expect(bar(page)).toBeVisible({ visible: !(isPhone(width, height) && hasPanel) });
+
+      // Os menus flutuantes não se tapam uns aos outros, e o vidro nunca está dentro de vidro nem num tópico
+      const glasses = await page.locator('.glass').evaluateAll(all =>
+        all.filter(el => el.checkVisibility() && !el.closest('[role=dialog], .node-action-menu')).map(el => {
+          const { left, top, right, bottom } = el.getBoundingClientRect();
+          return { name: el.textContent!.slice(0, 25), left, top, right, bottom };
+        }));
+      const covered = glasses.flatMap((a, i) => [
+        ...(a.left < 0 || a.top < 0 || a.right > width || a.bottom > height ? [`${a.name} sai do ecrã`] : []),
+        ...glasses.slice(i + 1).filter(b => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom).map(b => `${a.name} × ${b.name}`),
+      ]);
+      expect(covered).toEqual([]);
+      await expect(page.locator('.glass .glass, .glass .mind-map-node, .mind-map-node .glass, .mind-map-node.glass')).toHaveCount(0);
       const wrong = boxes.flatMap((a, i) => [
         ...(a.left < 0 || a.top < 0 || a.right > width || a.bottom > height ? [`${a.name} sai do ecrã`] : []),
         ...boxes
           .slice(i + 1)
           .filter(b => a.left < b.right - 0.5 && b.left < a.right - 0.5 && a.top < b.bottom - 0.5 && b.top < a.bottom - 0.5)
+          // O estado fica dentro do campo do nome, por baixo do texto
+          .filter(b => !(a.name === 'Nome do mapa' && b.name.startsWith('Guardado')))
           .map(b => `${a.name} × ${b.name}`),
       ]);
       expect(wrong).toEqual([]);
@@ -124,7 +140,7 @@ for (const [width, height] of SIZES) {
 
       // O nome fica com espaço para se ler
       const name = (await page.locator('header input[type=text]').boundingBox())!;
-      expect(name.width).toBeGreaterThan(state === 'com o painel de estilo' || !isPhone(width, height) ? 60 : 150);
+      expect(name.width).toBeGreaterThan(state === 'com o painel de estilo' || !isPhone(width, height) ? 60 : width < 360 ? 120 : 150);
     });
   }
 }
@@ -132,16 +148,16 @@ for (const [width, height] of SIZES) {
 const bar = (page: Page) => page.getByRole('navigation', { name: 'Ações do mapa' });
 
 test.describe('barra inferior', () => {
-  test('só existe em ecrãs estreitos ou baixos, encostada ao fundo do ecrã', async ({ page }) => {
+  test('está sempre no fundo do ecrã', async ({ page }) => {
     await openApp(page, 390, 780);
     const names = await bar(page).getByRole('button').allTextContents();
     expect(names).toEqual(['Desfazer', 'Refazer', 'Adicionar', 'Organizar', 'Ajustar']);
     const box = (await bar(page).boundingBox())!;
-    expect(box.y + box.height).toBe(780);
+    expect(box.y + box.height).toBe(780 - 12);
     await page.setViewportSize({ width: 844, height: 390 });
     await expect(bar(page)).toBeInViewport({ ratio: 1 });
     await page.setViewportSize({ width: 768, height: 1024 });
-    await expect(bar(page)).toBeHidden();
+    await expect(bar(page)).toBeInViewport({ ratio: 1 });
   });
 
   test('"Adicionar" cria um filho da raiz ou do tópico selecionado', async ({ page }) => {
@@ -169,8 +185,9 @@ test.describe('barra inferior', () => {
 test('o menu "mais" tem exportar, importar, tipo de linha, zoom e ajuda', async ({ page }) => {
   await openApp(page, 360, 740);
   await more(page).click();
-  const menu = page.locator('[data-popover]');
+  const menu = page.getByRole('complementary', { name: 'Exportar e mais' });
   for (const name of [/PNG/, /SVG/, /JSON/, 'Importar mapa', 'Curva', 'Reta', 'Grade', 'Ajuda']) {
+    await menu.getByRole('button', { name }).scrollIntoViewIfNeeded();
     await expect(menu.getByRole('button', { name })).toBeInViewport({ ratio: 1 });
   }
 
@@ -191,6 +208,20 @@ test('o menu "mais" tem exportar, importar, tipo de linha, zoom e ajuda', async 
   await expect(menu).toHaveCount(0);
 });
 
+/** O que o topo, a barra e o painel deixam livre */
+const readFreeArea = (page: Page) =>
+  page.evaluate(() => {
+    const box = (selector: string) => {
+      const el = document.querySelector<HTMLElement>(selector);
+      return el?.checkVisibility() ? el.getBoundingClientRect() : null;
+    };
+    const free = { left: 0, top: box('header')!.bottom, right: innerWidth, bottom: box('[data-covers=bottom]')?.top ?? innerHeight };
+    const panel = box('[data-covers=panel]');
+    if (panel && panel.width > innerWidth * 0.7) free.bottom = panel.top;
+    else if (panel) free.right = panel.left;
+    return free;
+  });
+
 for (const [width, height] of [[320, 568], [390, 780], [667, 375], [844, 390], [1280, 800]] as const) {
   test(`a ${width}×${height}, nada tapa o mapa ajustado nem o menu do tópico, e não sobra espaço`, async ({ page }) => {
     await openApp(page, width, height);
@@ -201,26 +232,22 @@ for (const [width, height] of [[320, 568], [390, 780], [667, 375], [844, 390], [
       localStorage.setItem('mind_flow:map:m', JSON.stringify(record));
     });
     await page.reload();
-    const isOnPhone = isPhone(width, height);
-    const fit = isOnPhone ? bar(page).getByRole('button', { name: 'Ajustar' }) : page.getByTitle('Mostrar o mapa inteiro');
-    await fit.click();
+    await bar(page).getByRole('button', { name: 'Ajustar' }).click();
 
-    const main = (await page.locator('main').boundingBox())!;
-    const controls = isOnPhone ? main.y + main.height : (await page.getByText('Linhas', { exact: true }).locator('..').boundingBox())!.y;
-    if (isOnPhone) expect(controls).toBeCloseTo((await bar(page).boundingBox())!.y, 0);
+    const free = await readFreeArea(page);
     const boxes = await page.locator('.mind-map-node').evaluateAll(all => all.map(n => n.getBoundingClientRect().toJSON()));
     const top = Math.min(...boxes.map(b => b.top));
     const bottom = Math.max(...boxes.map(b => b.bottom));
-    expect(top).toBeGreaterThanOrEqual(main.y);
-    expect(bottom).toBeLessThanOrEqual(controls);
-    expect(top - main.y + controls - bottom).toBeLessThan(60);
+    expect(top).toBeGreaterThanOrEqual(free.top);
+    expect(bottom).toBeLessThanOrEqual(free.bottom);
+    expect(top - free.top + free.bottom - bottom).toBeLessThan(60);
 
     for (const id of ['raiz', 'a', 'b', 'c', 'd']) {
       await page.keyboard.press('Escape');
       await page.locator(`#node-${id}`).click();
       const menu = (await page.locator('.node-action-menu').boundingBox())!;
-      expect(menu.y).toBeGreaterThanOrEqual(main.y);
-      expect(menu.y + menu.height).toBeLessThanOrEqual(controls);
+      expect(menu.y).toBeGreaterThanOrEqual(free.top);
+      expect(menu.y + menu.height).toBeLessThanOrEqual(free.bottom);
     }
   });
 }
@@ -237,23 +264,20 @@ test.describe('painel de estilo no telemóvel', () => {
         // Por baixo do mapa ou, deitado, ao lado
         if (isLying(width, height)) expect(box.width).toBeLessThanOrEqual(width / 2);
         else expect(box.height).toBeLessThanOrEqual(height / 2 + 0.5);
-        expect(box.y + box.height).toBeCloseTo(height, 0);
+        expect(box.y + box.height).toBeCloseTo(height - 12, 0);
         const expectVisible = async () => {
           const topic = (await page.locator(`#node-${id}`).boundingBox())!;
-          const main = (await page.locator('main').boundingBox())!;
-          expect(topic.y).toBeGreaterThanOrEqual(main.y);
-          expect(topic.y + topic.height).toBeLessThanOrEqual(main.y + main.height);
-          expect(topic.x).toBeGreaterThanOrEqual(0);
-          expect(topic.x + topic.width).toBeLessThanOrEqual(main.x + main.width);
+          const free = await readFreeArea(page);
+          expect(topic.y).toBeGreaterThanOrEqual(free.top);
+          expect(topic.y + topic.height).toBeLessThanOrEqual(free.bottom);
+          expect(topic.x).toBeGreaterThanOrEqual(free.left);
+          expect(topic.x + topic.width).toBeLessThanOrEqual(free.right);
         };
         await expectVisible();
-        // Continua à vista quando cresce, e nada o desfoca nem recebe o toque por ele
+        // Continua à vista quando cresce, e nada recebe o toque por ele
         await panel(page).getByRole('slider').first().fill('24');
         await expectVisible();
         await page.locator(`#node-${id}`).click({ trial: true });
-        const blurred = await page.locator('body *').evaluateAll(all =>
-          all.filter(el => el.checkVisibility() && getComputedStyle(el).backdropFilter.includes('blur') && el.clientHeight > 100).length);
-        expect(blurred).toBe(0);
         await panel(page).getByRole('button', { name: 'Fechar' }).click();
         await expect(panel(page)).toHaveCount(0);
       }

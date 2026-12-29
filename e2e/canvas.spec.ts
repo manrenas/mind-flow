@@ -197,7 +197,10 @@ test('a roda move o mapa, Ctrl+roda faz zoom no cursor e os botões no centro', 
   await expect.poll(async () => (await readView(page)).zoom).toBeGreaterThan(before.zoom);
   before = await expectFixed(before, pointer);
 
-  const centre = { x: area.width / 2, y: area.height / 2 };
+  // O centro do que os menus deixam livre
+  const top = (await page.locator('header').boundingBox())!;
+  const bottom = (await page.locator('[data-covers=bottom]').boundingBox())!;
+  const centre = { x: area.width / 2, y: (top.y + top.height + bottom.y) / 2 };
   for (const title of ['Aumentar zoom', 'Diminuir zoom']) {
     await page.getByTitle(title).click();
     before = await expectFixed(before, centre);
@@ -256,7 +259,6 @@ test('o menu do tópico não muda de tamanho com o zoom nem sai do ecrã', async
   // The style panel takes part of the canvas away
   await page.locator('.node-action-menu button').nth(2).click();
   await expect(page.getByRole('slider').first()).toBeVisible();
-  await expect.poll(async () => (await canvas(page).boundingBox())!.width).toBe(960);
   await expectMenuInside(page);
 
   // Even with the topic off screen, in any direction

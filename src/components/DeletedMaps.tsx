@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { ChevronDown, RotateCcw, Trash } from 'lucide-react';
+import { dangerButton, plainButton } from './controls';
 import { daysLeft, DeletedMap } from '../utils/mapStore';
 
 interface DeletedMapsProps {
@@ -9,20 +10,18 @@ interface DeletedMapsProps {
   onErase: (mapIds: string[]) => void;
 }
 
-const action =
-  'h-8 px-2 flex items-center gap-1.5 rounded-lg text-xs font-semibold hover:bg-accent cursor-pointer';
 
 function Confirmation({ question, onConfirm, onCancel }: { question: string; onConfirm: () => void; onCancel: () => void }) {
   return (
-    <div role="alertdialog" aria-label={question} className="mt-2 rounded-lg bg-scrim p-2.5">
-      <p className="text-xs text-ink">
+    <div role="alertdialog" aria-label={question} className="mt-2 rounded-2xl bg-pane p-3">
+      <p className="text-sm">
         {question} <span className="font-semibold">Não dá para recuperar.</span>
       </p>
       <div className="mt-1.5 flex flex-wrap gap-1.5">
-        <button type="button" onClick={onConfirm} className={`${action} bg-accent text-on-accent hover:bg-accent`}>
+        <button type="button" onClick={onConfirm} className={dangerButton}>
           Sim, eliminar
         </button>
-        <button type="button" onClick={onCancel} autoFocus className={`${action} text-ink`}>
+        <button type="button" onClick={onCancel} autoFocus className={`${plainButton} px-3!`}>
           Cancelar
         </button>
       </div>
@@ -42,12 +41,12 @@ export default function DeletedMaps({ deleted, onRestore, onErase }: DeletedMaps
   };
 
   return (
-    <section className="pt-4 px-3" aria-label="Eliminados">
+    <section className="pt-4" aria-label="Eliminados">
       <button
         type="button"
         aria-expanded={isOpen}
         onClick={() => setIsOpen(!isOpen)}
-        className="w-full h-8 flex items-center justify-between text-xs font-semibold text-ink hover:text-on-accent cursor-pointer"
+        className={`w-full justify-between! px-3! ${plainButton}`}
       >
         Eliminados ({deleted.length})
         <ChevronDown size={16} className={`transition-transform ${isOpen ? 'rotate-180' : ''}`} />
@@ -55,31 +54,31 @@ export default function DeletedMaps({ deleted, onRestore, onErase }: DeletedMaps
 
       {isOpen && (
         <>
-          <p className="text-xs text-muted mt-0.5 mb-2">Ficam aqui 30 dias, e depois desaparecem.</p>
+          <p className="px-3 text-xs text-muted mt-0.5 mb-2">Ficam aqui 30 dias, e depois desaparecem.</p>
           <ul className="space-y-2">
             {deleted.map(({ id, name, deletedAt }) => {
               const days = daysLeft(deletedAt);
               return (
-                <li key={id} className="rounded-xl bg-accent p-3">
+                <li key={id} className="rounded-2xl bg-soft p-3">
                   <p className="text-sm font-semibold leading-tight truncate">{name}</p>
                   <p className="text-xs text-muted mt-0.5">{days === 1 ? 'falta 1 dia' : `faltam ${days} dias`}</p>
-                  <div className="mt-1 -ml-2 flex flex-wrap">
+                  <div className="-ml-2 flex flex-wrap">
                     <button
                       type="button"
                       onClick={() => onRestore(id)}
                       aria-label={`Recuperar ${name}`}
-                      className={`${action} text-ink`}
+                      className={`${plainButton} px-3!`}
                     >
-                      <RotateCcw size={13} />
+                      <RotateCcw size={16} />
                       Recuperar
                     </button>
                     <button
                       type="button"
                       onClick={() => setAsking({ ids: [id], isAll: false })}
                       aria-label={`Eliminar definitivamente ${name}`}
-                      className={`${action} text-ink`}
+                      className={`${plainButton} px-3!`}
                     >
-                      <Trash size={13} />
+                      <Trash size={16} />
                       Eliminar definitivamente
                     </button>
                   </div>
@@ -93,9 +92,9 @@ export default function DeletedMaps({ deleted, onRestore, onErase }: DeletedMaps
           <button
             type="button"
             onClick={() => setAsking({ ids: deleted.map(d => d.id), isAll: true })}
-            className={`${action} mt-2 text-ink`}
+            className={`mt-1 ${plainButton}`}
           >
-            <Trash size={13} />
+            <Trash size={16} />
             Esvaziar
           </button>
           {asking?.isAll && (

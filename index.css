@@ -189,3 +189,152 @@ body {
 ::-webkit-scrollbar-thumb:hover {
   background: color-mix(in srgb, var(--ink) 45%, transparent);
 }
+
+/*
+ * Glass: only for what floats over the map, never for the topics nor inside another glass. See
+ * the Glass component. It is opaque where the browser cannot blur what is behind, and when the
+ * user, or their system, asks for less transparency.
+ */
+.glass {
+  background-color: color-mix(in srgb, var(--pane) calc((1 - var(--clear)) * 100%), transparent);
+  -webkit-backdrop-filter: blur(22px) saturate(1.7) brightness(var(--dim));
+  backdrop-filter: blur(22px) saturate(1.7) brightness(var(--dim));
+  border-radius: var(--r);
+  box-shadow:
+    inset 0 0 0 1px color-mix(in srgb, var(--pane) 55%, transparent),
+    inset 0 1.5px 0 color-mix(in srgb, #fff var(--rim), transparent),
+    0 10px 34px -10px color-mix(in srgb, var(--ink) 38%, transparent),
+    0 1px 3px color-mix(in srgb, var(--ink) 14%, transparent);
+}
+[data-solid] .glass {
+  background-color: var(--pane);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+@media (prefers-reduced-transparency: reduce) {
+  .glass {
+    background-color: var(--pane);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .glass {
+    background-color: var(--pane);
+  }
+}
+
+/* Controls that the browser draws in its own way */
+input[type="range"] {
+  appearance: none;
+  height: 44px;
+  background: none;
+  cursor: pointer;
+}
+input[type="range"]::-webkit-slider-runnable-track {
+  height: 8px;
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--ink) 25%, transparent);
+}
+input[type="range"]::-moz-range-track {
+  height: 8px;
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--ink) 25%, transparent);
+}
+input[type="range"]::-webkit-slider-thumb {
+  appearance: none;
+  width: 28px;
+  height: 28px;
+  margin-top: -10px;
+  border-radius: 50%;
+  background: var(--accent);
+  border: 3px solid var(--pane);
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.25);
+}
+input[type="range"]::-moz-range-thumb {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--accent);
+  border: 3px solid var(--pane);
+}
+input[type="range"]:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+input[type="color"] {
+  appearance: none;
+  width: 56px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
+  background: none;
+  cursor: pointer;
+  box-shadow:
+    0 0 0 2px var(--pane),
+    0 0 0 3px color-mix(in srgb, var(--ink) 45%, transparent);
+}
+input[type="color"]::-webkit-color-swatch-wrapper {
+  padding: 0;
+}
+input[type="color"]::-webkit-color-swatch {
+  border: 0;
+  border-radius: 12px;
+}
+input[type="color"]::-moz-color-swatch {
+  border: 0;
+  border-radius: 12px;
+}
+
+/* A switch. It is 44 px tall for the finger, and what is drawn is smaller */
+input[type="checkbox"] {
+  appearance: none;
+  flex: none;
+  position: relative;
+  width: 50px;
+  height: 44px;
+  margin: 0;
+  cursor: pointer;
+}
+input[type="checkbox"]::before,
+input[type="checkbox"]::after {
+  content: "";
+  position: absolute;
+}
+input[type="checkbox"]::before {
+  inset: 7px 0;
+  border-radius: 20px;
+  background: color-mix(in srgb, var(--ink) 50%, transparent);
+  transition: background 0.2s;
+}
+input[type="checkbox"]::after {
+  left: 3px;
+  top: 10px;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--pane);
+  box-shadow: 0 1px 4px rgb(0 0 0 / 0.3);
+  transition: translate 0.2s;
+}
+input[type="checkbox"]:checked::before {
+  background: var(--accent);
+}
+input[type="checkbox"]:checked::after {
+  translate: 20px;
+}
+input[type="checkbox"]:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}

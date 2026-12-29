@@ -1,6 +1,7 @@
 import React, { useEffect, useRef } from 'react';
-import { Bold, Italic, Palette, X } from 'lucide-react';
+import { Bold, Italic } from 'lucide-react';
 import { MindMapNode } from '../types';
+import Panel from './Panel';
 import { COLOR_PALETTE } from '../utils/defaultData';
 import { DEFAULT_LINE_COLOR, TEXT_COLORS } from '../utils/palette';
 
@@ -116,26 +117,8 @@ export default function NodeDetailsPanel({ node, onUpdateNode, onInteractionEnd,
   const isRoot = node.parentId === null;
 
   return (
-    <aside
-      ref={panelRef}
-      aria-label="Estilo do tópico"
-      className="shrink-0 z-40 h-[50dvh] desk:h-full desk:w-80 lying:h-full lying:w-80 flex flex-col bg-pane text-ink border-t desk:border-t-0 desk:border-l lying:border-t-0 lying:border-l border-line shadow-xl animate-fade-in"
-    >
-      <div className="shrink-0 flex items-center gap-2 pl-4 pr-1.5 py-1 desk:py-2.5 border-b border-line">
-        <Palette size={18} className="text-ink shrink-0" />
-        <h2 className="flex-1 font-semibold text-sm truncate">Estilo do tópico</h2>
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label="Fechar"
-          title="Fechar"
-          className="size-9 flex items-center justify-center rounded-full text-muted hover:bg-soft cursor-pointer"
-        >
-          <X size={18} />
-        </button>
-      </div>
-
-      <div className="flex-1 overflow-y-auto overscroll-contain p-4 space-y-5 pb-[calc(env(safe-area-inset-bottom)+1rem)]">
+    <Panel ref={panelRef} title="Estilo do tópico" isHalf onClose={onClose}>
+      <div className="space-y-5">
         <Section title="Texto">
           <input
             type="text"
@@ -248,6 +231,6 @@ export default function NodeDetailsPanel({ node, onUpdateNode, onInteractionEnd,
           </Section>
         )}
       </div>
-    </aside>
+    </Panel>
   );
 }

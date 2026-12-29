@@ -7,17 +7,17 @@ import { useShortcuts } from './hooks/useShortcuts';
 import { onFontsLoaded } from './utils/fonts';
 import { findRoot } from './utils/layout';
 import { measureTopic } from './utils/measure';
-import { fitView, openingView, revealTopic, Screen, ZOOM_STEP, zoomAt } from './utils/viewport';
+import { fitView, getFreeArea, openingView, revealTopic, Screen, ZOOM_STEP, zoomAt } from './utils/viewport';
 import BottomBar from './components/BottomBar';
 import CanvasControls from './components/CanvasControls';
 import EditTopicModal from './components/EditTopicModal';
-import ExportMenu from './components/ExportMenu';
-import Header from './components/Header';
+import Glass from './components/Glass';
+import Header, { PanelName } from './components/Header';
 import HelpModal from './components/HelpModal';
 import LoadingScreen from './components/LoadingScreen';
-import MapsSidebar from './components/MapsSidebar';
+import MapsPanel from './components/MapsPanel';
 import MindMapCanvas from './components/MindMapCanvas';
-import MoreMenu from './components/MoreMenu';
+import MorePanel from './components/MorePanel';
 import NodeDetailsPanel from './components/NodeDetailsPanel';
 import NoSpaceScreen from './components/NoSpaceScreen';
 import Notices from './components/Notices';
@@ -58,23 +58,22 @@ export default function App() {
   } = useMaps({ notices, notify, dismiss });
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
   const [viewport, setViewport] = useState<ViewportState>({ x: 0, y: 0, zoom: 1 });
-  const canvasAreaRef = useRef<HTMLElement>(null);
-  const controlsRef = useRef<HTMLDivElement>(null);
+  const rootRef = useRef<HTMLDivElement>(null);
 
   // Modals & panels
-  const [isLeftSidebarOpen, setIsLeftSidebarOpen] = useState(false);
-  const [isRightPanelOpen, setIsRightPanelOpen] = useState(false);
+  const [openPanel, setOpenPanel] = useState<PanelName | null>(null);
   const [isEditingTextModalOpen, setIsEditingTextModalOpen] = useState(false);
   const [editingNodeId, setEditingNodeId] = useState<string | null>(null);
   const [editingNodeText, setEditingNodeText] = useState('');
   const [isHelpOpen, setIsHelpOpen] = useState(false);
-  const [isExportDropdownOpen, setIsExportDropdownOpen] = useState(false);
-  const [isMoreMenuOpen, setIsMoreMenuOpen] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
+  const closePanel = () => setOpenPanel(null);
+  /** The style panel is of the selected topic, and closes with it. The others stay as they are. */
+  const closeStyle = () => setOpenPanel(panel => (panel === 'style' ? null : panel));
   const clearSelection = () => {
     setSelectedNodeId(null);
-    setIsRightPanelOpen(false);
+    closeStyle();
   };
 
   const handleUndo = () => {
@@ -85,18 +84,28 @@ export default function App() {
     if (redo()) clearSelection();
   };
 
+  /** What the menus cover is read from the page: it has just been changed when this is needed. */
   const getScreen = (): Screen => {
-    const { clientWidth: width = 0, clientHeight: height = 0 } = canvasAreaRef.current ?? {};
-    const controls = controlsRef.current;
-    // In a phone the controls are not there, and their height is 0
-    return { width, height, coveredBottom: controls?.offsetHeight ? height - controls.offsetTop : 0 };
+    const root = rootRef.current;
+    const [width, height] = [root?.clientWidth ?? 0, root?.clientHeight ?? 0];
+    const covered = { top: 0, right: 0, bottom: 0, left: 0 };
+    // `offset…` does not count the animations
+    root?.querySelectorAll<HTMLElement>('[data-covers]').forEach(el => {
+      const { offsetTop: top, offsetLeft: left, offsetWidth, offsetHeight } = el;
+      if (offsetHeight === 0) return;
+      if (el.dataset.covers === 'top') covered.top = Math.max(covered.top, top + offsetHeight);
+      else if (el.dataset.covers === 'bottom' || offsetWidth > width * 0.7) covered.bottom = Math.max(covered.bottom, height - top);
+      else if (left < width - left - offsetWidth) covered.left = left + offsetWidth;
+      else covered.right = width - left;
+    });
+    return { width, height, covered };
   };
 
   const showWholeMap = (nodes: MindMapNode[]) => setViewport(fitView(nodes, getScreen()));
 
   const zoomFromCentre = (factor: number) => {
-    const { width, height } = getScreen();
-    setViewport(v => zoomAt(v, { x: width / 2, y: height / 2 }, v.zoom * factor));
+    const { centreX, centreY } = getFreeArea(getScreen());
+    setViewport(v => zoomAt(v, { x: centreX, y: centreY }, v.zoom * factor));
   };
 
   // Opening a map, in any way, starts from a legible view of it
@@ -112,10 +121,12 @@ export default function App() {
   useEffect(() => onFontsLoaded(redraw), []);
 
   const selectedNode = activeMap?.nodes.find(n => n.id === selectedNodeId);
-  const isStyling = isRightPanelOpen && selectedNode !== undefined;
+  const isStyling = openPanel === 'style' && selectedNode !== undefined;
+  /** The panel that is really on screen */
+  const visiblePanel = openPanel === 'style' && !isStyling ? null : openPanel;
 
-  // The style panel takes space from the canvas, and so does the keyboard of a phone. The topic
-  // stays in sight, also when a change of style makes it grow
+  // The style panel covers part of the canvas, and the keyboard of a phone makes it smaller. The
+  // topic stays in sight, also when a change of style makes it grow
   const selectedNodeRef = useRef(selectedNode);
   selectedNodeRef.current = selectedNode;
   const topicSize = selectedNode && measureTopic(selectedNode);
@@ -127,7 +138,8 @@ export default function App() {
     };
     reveal();
     const observer = new ResizeObserver(reveal);
-    observer.observe(canvasAreaRef.current!);
+    observer.observe(rootRef.current!);
+    observer.observe(rootRef.current!.querySelector('[data-covers="panel"]')!); // each tab has its height
     return () => observer.disconnect();
   }, [isStyling, selectedNodeId, topicSize?.width, topicSize?.height]);
 
@@ -136,8 +148,8 @@ export default function App() {
     clearSelection();
   };
 
-  const handleCreateNewMap = (name?: string) => {
-    createMap(name);
+  const handleCreateNewMap = () => {
+    createMap();
     clearSelection();
   };
 
@@ -163,8 +175,7 @@ export default function App() {
     if (!newChild) return;
     beforeNewRef.current = { selectedNodeId, viewport };
 
-    // Keep style panel closed so the new topic (and its menu) stay reachable on mobile
-    setIsRightPanelOpen(false);
+    closePanel();
     setSelectedNodeId(newChild.id);
     setViewport(v => revealTopic(v, newChild, getScreen()));
     startEditing(newChild.id, newChild.text);
@@ -175,7 +186,7 @@ export default function App() {
     if (!removedIds) return;
 
     setSelectedNodeId(prev => (prev && removedIds.has(prev) ? null : prev));
-    setIsRightPanelOpen(false);
+    closeStyle();
   };
 
   const handleStartEditingText = (nodeId: string) => {
@@ -230,14 +241,8 @@ export default function App() {
       setIsHelpOpen(false);
     } else if (isEditingTextModalOpen) {
       closeTextEditor();
-    } else if (isExportDropdownOpen) {
-      setIsExportDropdownOpen(false);
-    } else if (isMoreMenuOpen) {
-      setIsMoreMenuOpen(false);
-    } else if (isRightPanelOpen) {
-      clearSelection();
-    } else if (isLeftSidebarOpen) {
-      setIsLeftSidebarOpen(false);
+    } else if (visiblePanel) {
+      closePanel();
     } else {
       setSelectedNodeId(null);
     }
@@ -261,12 +266,6 @@ export default function App() {
     return <LoadingScreen />;
   }
 
-  const fileActions = {
-    map: activeMap,
-    onImport: () => fileInputRef.current?.click(),
-    onExportError: () =>
-      notify({ tone: 'error', text: 'Não foi possível exportar a imagem PNG. Experimenta exportar em SVG.' }),
-  };
   const mapControls = {
     lineType: activeMap.lineType,
     onChangeLineType: setLineType,
@@ -274,120 +273,55 @@ export default function App() {
     onZoomIn: () => zoomFromCentre(ZOOM_STEP),
     onZoomOut: () => zoomFromCentre(1 / ZOOM_STEP),
   };
+  const isInPhoneWithPanel = visiblePanel ? 'phone:hidden' : '';
 
   return (
-    <div className="flex phone:flex-col lying:flex-row w-full h-dvh pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] overflow-hidden bg-soft relative antialiased">
-      
-      {/* 1. SIDEBAR: LIBRARY MANAGER (Left drawer) */}
-      {isLeftSidebarOpen && (
-        <div className="absolute inset-0 z-[100] desk:lg:relative desk:lg:inset-auto desk:lg:w-80 desk:lg:h-full shrink-0 animate-fade-in flex">
-          {/* Below 1024 px it opens over the map: beside it, the top bar would have no room */}
-          <div 
-            className="absolute inset-0 bg-scrim desk:lg:hidden" 
-            onClick={() => setIsLeftSidebarOpen(false)}
-          />
-          <div className="relative w-4/5 max-w-sm h-full desk:lg:w-full desk:lg:max-w-none">
-            <MapsSidebar
-              maps={maps}
-              activeMapId={activeMapId}
-              originals={originals}
-              onSelectMap={handleSelectMap}
-              onCreateNewMap={handleCreateNewMap}
-              onDuplicateMap={handleDuplicateMap}
-              onDeleteMap={handleDeleteMap}
-              deletedMaps={deletedMaps}
-              onRestoreMap={restoreMap}
-              onEraseMaps={eraseMaps}
-              onClose={() => setIsLeftSidebarOpen(false)}
-            />
-          </div>
-        </div>
-      )}
+    <div ref={rootRef} className="fixed inset-0 overflow-hidden antialiased">
+      {/* The map takes the whole screen, and everything else floats over it */}
+      <main className="absolute inset-0">
+        <MindMapCanvas
+          nodes={activeMap.nodes}
+          selectedNodeId={selectedNodeId}
+          viewport={viewport}
+          getScreen={getScreen}
+          onSelectNode={nodeId => {
+            setSelectedNodeId(nodeId);
+            if (nodeId === null) closePanel();
+          }}
+          onUpdateNodePosition={updateNodePosition}
+          onDragEnd={endInteraction}
+          onAddChildNode={handleAddChildNode}
+          onDeleteNode={handleDeleteNode}
+          onStartEditing={handleStartEditingText}
+          onOpenStylePanel={nodeId => {
+            setSelectedNodeId(nodeId);
+            setOpenPanel('style');
+          }}
+          setViewport={setViewport}
+          lineType={activeMap.lineType}
+          isPanelOpen={visiblePanel !== null}
+        />
+      </main>
 
-      {/* 2. MAIN APPLICATION WORKSPACE */}
-      <div className="@container flex-1 min-w-0 min-h-0 flex flex-col overflow-hidden relative">
-        
-        {/* HEADER TOOLBAR (Top bar - mimicking an Android layout) */}
-        <Header
-          mapName={activeMap.name || ''}
-          isPersistent={isPersistent}
-          saveState={saveState}
-          canUndo={canUndo}
-          canRedo={canRedo}
-          onOpenSidebar={() => setIsLeftSidebarOpen(true)}
-          onRename={renameActiveMap}
-          onUndo={handleUndo}
-          onRedo={handleRedo}
-          onOrganize={handleAutoLayout}
-          onOpenHelp={() => setIsHelpOpen(true)}
-        >
-          <div className="hidden desk:block">
-            <ExportMenu
-              {...fileActions}
-              isOpen={isExportDropdownOpen}
-              onToggle={() => setIsExportDropdownOpen(!isExportDropdownOpen)}
-              onClose={() => setIsExportDropdownOpen(false)}
-            />
-          </div>
-          <MoreMenu
-            {...fileActions}
-            {...mapControls}
-            isOpen={isMoreMenuOpen}
-            onToggle={() => setIsMoreMenuOpen(!isMoreMenuOpen)}
-            onClose={() => setIsMoreMenuOpen(false)}
-            onOpenHelp={() => setIsHelpOpen(true)}
-          />
-        </Header>
+      <Header
+        mapName={activeMap.name || ''}
+        isPersistent={isPersistent}
+        saveState={saveState}
+        openPanel={visiblePanel}
+        onTogglePanel={panel => setOpenPanel(visiblePanel === panel ? null : panel)}
+        onRename={renameActiveMap}
+        onOpenHelp={() => setIsHelpOpen(true)}
+      />
 
-        {/* CANVAS EDITOR AREA */}
-        <main ref={canvasAreaRef} className="flex-1 w-full relative overflow-hidden">
-          
-          {/* The interactive Mind Map canvas */}
-          {activeMap && (
-            <MindMapCanvas
-              nodes={activeMap.nodes}
-              selectedNodeId={selectedNodeId}
-              viewport={viewport}
-              getScreen={getScreen}
-              onSelectNode={(nodeId) => {
-                setSelectedNodeId(nodeId);
-                // Do NOT auto-open the style panel: on mobile it covers the canvas
-                // and blocks the floating +/-/delete menu.
-                if (nodeId === null) {
-                  setIsRightPanelOpen(false);
-                }
-              }}
-              onUpdateNodePosition={updateNodePosition}
-              onDragEnd={endInteraction}
-              onAddChildNode={handleAddChildNode}
-              onDeleteNode={handleDeleteNode}
-              onStartEditing={handleStartEditingText}
-              onOpenStylePanel={(nodeId) => {
-                setSelectedNodeId(nodeId);
-                setIsRightPanelOpen(true);
-              }}
-              setViewport={setViewport}
-              lineType={activeMap.lineType}
-              isStyling={isStyling}
-            />
-          )}
-
-          {/* CANVAS FLOATING OVERLAY UI CONTROLS */}
-          <CanvasControls ref={controlsRef} {...mapControls} onFit={() => showWholeMap(activeMap.nodes)} />
-
-          {/* Active node property Quick Editor drawer overlay (on select) */}
-          {!selectedNodeId && (
-            <div className="absolute right-4 bottom-4 pointer-events-auto z-10 animate-fade-in hidden desk:flex items-center gap-2 bg-accent text-ink px-4 py-3 rounded-2xl shadow-xl border border-line">
-              <Sparkles size={16} className="text-ink animate-pulse" />
-              <p className="text-xs font-semibold">
-                Dica: faz duplo clique num tópico para editar o texto.
-              </p>
-            </div>
-          )}
-        </main>
-
-        {/* In a phone, the style panel takes its place */}
-        {!isStyling && (
+      {/* In a computer it moves to what the panel leaves free; in a phone the panel takes its place */}
+      <div
+        data-covers="bottom"
+        className={`absolute z-20 bottom-[max(.75rem,env(safe-area-inset-bottom))] left-[max(.75rem,env(safe-area-inset-left))] right-[max(.75rem,env(safe-area-inset-right))] @container pointer-events-none ${isInPhoneWithPanel} ${
+          visiblePanel === 'maps' ? 'desk:left-[22.5rem]' : visiblePanel ? 'desk:right-[22.5rem]' : ''
+        }`}
+      >
+        <div className="grid grid-cols-[1fr_auto_1fr] phone:grid-cols-[0_minmax(0,1fr)_0] phone:justify-items-center items-end">
+          <CanvasControls {...mapControls} />
           <BottomBar
             canUndo={canUndo}
             canRedo={canRedo}
@@ -397,20 +331,51 @@ export default function App() {
             onOrganize={handleAutoLayout}
             onFit={() => showWholeMap(activeMap.nodes)}
           />
-        )}
+          {!selectedNodeId && (
+            <Glass className="col-start-3 justify-self-end ml-3 hidden desk:@min-[62rem]:flex items-center gap-2 px-4 py-3 animate-fade-in">
+              <Sparkles size={16} className="shrink-0" />
+              <p className="text-xs font-semibold">Dica: faz duplo clique num tópico para editar o texto.</p>
+            </Glass>
+          )}
+        </div>
       </div>
 
-      {/* 3. STYLE OF THE SELECTED TOPIC: beside the map or, in a phone, under it */}
+      {visiblePanel === 'maps' && (
+        <MapsPanel
+          maps={maps}
+          activeMapId={activeMapId}
+          originals={originals}
+          onSelectMap={handleSelectMap}
+          onCreateNewMap={handleCreateNewMap}
+          onDuplicateMap={handleDuplicateMap}
+          onDeleteMap={handleDeleteMap}
+          deletedMaps={deletedMaps}
+          onRestoreMap={restoreMap}
+          onEraseMaps={eraseMaps}
+          onClose={closePanel}
+        />
+      )}
       {isStyling && (
         <NodeDetailsPanel
           node={selectedNode}
           onUpdateNode={updatedProps => updateNodeProperties(selectedNode.id, updatedProps)}
           onInteractionEnd={endInteraction}
-          onClose={clearSelection}
+          onClose={closePanel}
+        />
+      )}
+      {visiblePanel === 'more' && (
+        <MorePanel
+          {...mapControls}
+          map={activeMap}
+          onImport={() => fileInputRef.current?.click()}
+          onExportError={() =>
+            notify({ tone: 'error', text: 'Não foi possível exportar a imagem PNG. Experimenta exportar em SVG.' })
+          }
+          onOpenHelp={() => setIsHelpOpen(true)}
+          onClose={closePanel}
         />
       )}
 
-      {/* 4. MODAL: DOUBLE-CLICK / QUICK RENAME TEXT EDITOR */}
       {isEditingTextModalOpen && editingNodeId && (
         <EditTopicModal
           text={editingNodeText}
@@ -420,11 +385,9 @@ export default function App() {
           onClose={closeTextEditor}
         />
       )}
-
-      {/* 5. DIALOG: COMO USAR (HELP GUIDE) */}
       {isHelpOpen && <HelpModal onClose={() => setIsHelpOpen(false)} />}
 
-      {/* Outside the menus, which close before the file is chosen */}
+      {/* Outside the panels, which close before the file is chosen */}
       <input ref={fileInputRef} type="file" accept=".json" onChange={handleImportJSON} className="hidden" />
 
       <Notices notices={notices} onDismiss={dismiss} />

@@ -21,8 +21,8 @@ interface MindMapCanvasProps {
   onOpenStylePanel: (nodeId: string) => void;
   setViewport: React.Dispatch<React.SetStateAction<ViewportState>>;
   lineType: 'curved' | 'straight' | 'orthogonal';
-  /** The style panel is open. In a phone there is no room for the menu as well */
-  isStyling: boolean;
+  /** In a phone there is no room for a panel and the menu of the topic */
+  isPanelOpen: boolean;
 }
 
 const DRAG_THRESHOLD_PX = 5;
@@ -63,7 +63,7 @@ export default function MindMapCanvas({
   onOpenStylePanel,
   setViewport,
   lineType,
-  isStyling,
+  isPanelOpen,
 }: MindMapCanvasProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const viewportRef = useRef(viewport);
@@ -109,9 +109,6 @@ export default function MindMapCanvas({
     if (target.closest('.mind-map-node') || target.closest('.node-action-menu')) {
       return;
     }
-
-    // Deselect when tapping empty canvas
-    onSelectNode(null);
 
     pointerRef.current = {
       kind: 'pan',
@@ -184,6 +181,10 @@ export default function MindMapCanvas({
     if (!active || active.pointerId !== e.pointerId) return;
 
     pointerRef.current = null;
+    // A tap on the empty canvas takes the selection away; moving the map does not
+    if (active.kind === 'pan' && e.type === 'pointerup' && Math.hypot(e.clientX - active.startX, e.clientY - active.startY) < DRAG_THRESHOLD_PX) {
+      onSelectNode(null);
+    }
     onDragEnd();
     setIsPanning(false);
     setIsDraggingNode(false);
@@ -343,7 +344,7 @@ export default function MindMapCanvas({
       {selectedNode && (
         <TopicMenu
           topic={selectedNode}
-          isHiddenInPhone={isStyling}
+          isHiddenInPhone={isPanelOpen}
           viewport={viewport}
           getScreen={getScreen}
           onAddChild={() => onAddChildNode(selectedNode.id)}

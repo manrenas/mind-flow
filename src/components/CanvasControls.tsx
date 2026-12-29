@@ -1,36 +1,17 @@
 import React from 'react';
-import { Maximize } from 'lucide-react';
+import Glass from './Glass';
 import { LineTypeControl, LineTypeControlProps, ZoomControl, ZoomControlProps } from './MapControls';
 
-interface CanvasControlsProps extends LineTypeControlProps, ZoomControlProps {
-  onFit: () => void;
-  ref: React.Ref<HTMLDivElement>;
-}
-
-const boxStyle = 'bg-pane border border-line rounded-xl shadow-md';
-
-/** Floating controls of the canvas. In a phone they are in the bottom bar and the "mais" menu. */
-export default function CanvasControls({ ref, lineType, onChangeLineType, onFit, ...zoom }: CanvasControlsProps) {
+/** Line type and zoom at hand, beside the bottom bar. Where they do not fit, they are in "mais". */
+export default function CanvasControls({ lineType, onChangeLineType, ...zoom }: LineTypeControlProps & ZoomControlProps) {
   return (
-    <div ref={ref} className="absolute left-4 bottom-4 hidden desk:flex flex-col items-start gap-2 z-20">
-      <div className={`${boxStyle} p-1 flex items-center gap-1`}>
-        <span className="text-xs text-muted font-semibold px-1.5">Linhas</span>
+    <div className="col-start-1 row-start-1 justify-self-start hidden desk:@min-[46rem]:flex flex-col @min-[62rem]:flex-row items-start gap-2">
+      <Glass className="p-0.5 pointer-events-auto">
         <LineTypeControl lineType={lineType} onChangeLineType={onChangeLineType} />
-      </div>
-      <div className="flex items-center gap-1.5">
-        <button
-          type="button"
-          onClick={onFit}
-          className={`${boxStyle} h-9.5 px-3 text-ink hover:bg-soft transition-colors cursor-pointer flex items-center gap-1.5 text-xs font-semibold`}
-          title="Mostrar o mapa inteiro"
-        >
-          <Maximize size={16} />
-          Ajustar
-        </button>
-        <div className={boxStyle}>
-          <ZoomControl {...zoom} />
-        </div>
-      </div>
+      </Glass>
+      <Glass className="p-1.5 pointer-events-auto">
+        <ZoomControl {...zoom} />
+      </Glass>
     </div>
   );
 }

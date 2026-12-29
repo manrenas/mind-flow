@@ -1,8 +1,10 @@
 import React, { useEffect, useState } from 'react';
 import { CircleAlert, Info, X } from 'lucide-react';
+import { iconButton } from './controls';
+import Glass from './Glass';
 import { Notice } from '../hooks/useNotices';
 
-const actionStyle = 'min-h-8 any-pointer-coarse:min-h-11 px-2.5 rounded-lg text-xs font-semibold text-ink hover:bg-soft cursor-pointer';
+const actionStyle = 'min-h-11 px-2.5 rounded-xl text-sm font-semibold underline underline-offset-4 hover:bg-soft cursor-pointer';
 
 function NoticeCard({ notice, onDismiss }: { notice: Notice; onDismiss: (id: string) => void }) {
   const [areDetailsOpen, setAreDetailsOpen] = useState(false);
@@ -16,16 +18,16 @@ function NoticeCard({ notice, onDismiss }: { notice: Notice; onDismiss: (id: str
 
   const Icon = tone === 'error' ? CircleAlert : Info;
   return (
-    <div
+    <Glass
       data-testid="notice"
       role={tone === 'error' ? 'alert' : 'status'}
-      className="pointer-events-auto bg-pane border border-line rounded-2xl shadow-xl p-3 flex gap-2.5 text-ink animate-fade-in"
+      className="pointer-events-auto p-3 flex gap-2.5 animate-fade-in"
     >
-      <Icon size={18} className={`mt-0.5 shrink-0 ${tone === 'error' ? 'text-ink' : 'text-ink'}`} />
+      <Icon size={18} className={`mt-0.5 shrink-0 ${tone === 'error' ? 'p-0.5 box-content -m-0.5 rounded-full bg-danger text-on-danger' : ''}`} />
       <div className="flex-1 min-w-0">
         <p className="text-sm leading-snug break-words">{text}</p>
         {areDetailsOpen && (
-          <ul className="mt-1.5 text-xs text-ink list-disc pl-4 space-y-0.5 max-h-40 overflow-y-auto">
+          <ul className="mt-1.5 text-xs list-disc pl-4 space-y-0.5 max-h-40 overflow-y-auto">
             {details.map((detail, i) => (
               <li key={i} className="break-words">{detail}</li>
             ))}
@@ -51,17 +53,17 @@ function NoticeCard({ notice, onDismiss }: { notice: Notice; onDismiss: (id: str
         aria-label="Fechar aviso"
         title="Fechar aviso"
         onClick={() => onDismiss(id)}
-        className="size-8 any-pointer-coarse:size-11 -m-1 shrink-0 flex items-center justify-center rounded-full text-muted hover:bg-soft cursor-pointer"
+        className={`${iconButton} -m-1.5`}
       >
         <X size={16} />
       </button>
-    </div>
+    </Glass>
   );
 }
 
 export default function Notices({ notices, onDismiss }: { notices: Notice[]; onDismiss: (id: string) => void }) {
   return (
-    <div className="fixed top-15 inset-x-0 p-4 sm:left-auto sm:w-104 z-[120] max-h-[60vh] overflow-y-auto flex flex-col gap-2 pointer-events-none">
+    <div className="fixed z-[120] top-[calc(max(.75rem,env(safe-area-inset-top))+3.75rem)] inset-x-3 mx-auto max-w-104 max-h-[60vh] overflow-y-auto p-3 -m-3 flex flex-col gap-2 pointer-events-none">
       {notices.map(notice => (
         <NoticeCard key={notice.id} notice={notice} onDismiss={onDismiss} />
       ))}

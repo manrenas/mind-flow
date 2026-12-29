@@ -1,22 +1,20 @@
 import React from 'react';
+import { Download, Ellipsis, HelpCircle, Menu } from 'lucide-react';
 import type { SaveState } from '../hooks/useSaving';
-import { GitCommit, HelpCircle, Menu, RotateCcw, RotateCw } from 'lucide-react';
+import { iconButton } from './controls';
+import Glass from './Glass';
+
+export type PanelName = 'maps' | 'style' | 'look' | 'more';
 
 interface HeaderProps {
   mapName: string;
   /** False when the browser does not let the app store anything */
   isPersistent: boolean;
   saveState: SaveState;
-  canUndo: boolean;
-  canRedo: boolean;
-  onOpenSidebar: () => void;
+  openPanel: PanelName | null;
+  onTogglePanel: (panel: PanelName) => void;
   onRename: (name: string) => void;
-  onUndo: () => void;
-  onRedo: () => void;
-  onOrganize: () => void;
   onOpenHelp: () => void;
-  /** The export menu in a computer, the "mais" menu in a phone */
-  children?: React.ReactNode;
 }
 
 const SAVE_LABELS: Record<SaveState, string> = {
@@ -25,86 +23,75 @@ const SAVE_LABELS: Record<SaveState, string> = {
   error: 'Não foi possível guardar',
 };
 
-const iconButton =
-  'size-9 shrink-0 flex items-center justify-center rounded-lg text-ink hover:bg-soft transition-colors cursor-pointer disabled:text-muted disabled:bg-transparent disabled:cursor-not-allowed';
-
-/**
- * Top bar. The name takes the space that the buttons leave, and is cut when it does not fit.
- * In a phone only the menu, the name and "mais" stay here; the rest is in the bottom bar.
- */
-export default function Header({
-  mapName,
-  isPersistent,
-  saveState,
-  canUndo,
-  canRedo,
-  onOpenSidebar,
-  onRename,
-  onUndo,
-  onRedo,
-  onOrganize,
-  onOpenHelp,
-  children,
-}: HeaderProps) {
+/** Top bar, over the map. The name takes the space that the buttons leave, and is cut when it does not fit. */
+export default function Header({ mapName, isPersistent, saveState, openPanel, onTogglePanel, onRename, onOpenHelp }: HeaderProps) {
+  const isMoreOpen = openPanel === 'more';
   return (
-    <header className="h-16 shrink-0 bg-pane border-b border-line px-1.5 desk:px-4 flex items-center gap-1 desk:gap-3 shadow-sm z-30">
-      <button
-        type="button"
-        onClick={onOpenSidebar}
-        className={`${iconButton} phone:size-11`}
-        title="Os meus mapas"
-        aria-label="Os meus mapas"
-      >
-        <Menu size={20} />
-      </button>
-
-      <div className="flex-1 min-w-0">
-        <div className="flex items-center gap-2">
-          <span className="hidden @4xl:inline text-xs font-bold text-ink shrink-0">Mind Flow</span>
+    <header
+      data-covers="top"
+      className={`absolute z-30 top-[max(.75rem,env(safe-area-inset-top))] left-[max(.75rem,env(safe-area-inset-left))] right-[max(.75rem,env(safe-area-inset-right))] ${
+        openPanel ? 'lying:right-[calc(22rem+env(safe-area-inset-right))]' : ''
+      } flex justify-between gap-2.5 pointer-events-none *:pointer-events-auto`}
+    >
+      <Glass className="phone:flex-1 min-w-0 desk:w-96 flex items-center p-1">
+        <button
+          type="button"
+          onClick={() => onTogglePanel('maps')}
+          aria-expanded={openPanel === 'maps'}
+          className={iconButton}
+          title="Os meus mapas"
+          aria-label="Os meus mapas"
+        >
+          <Menu size={20} />
+        </button>
+        <div className="relative flex-1 min-w-0 pr-2">
           <input
             type="text"
             value={mapName}
             onChange={e => onRename(e.target.value)}
-            className="flex-1 min-w-0 w-full truncate font-bold text-ink text-sm desk:text-base bg-transparent border-b border-transparent hover:border-line focus:border-accent focus:outline-none px-1 rounded"
+            className="block w-full h-11 pb-4 px-2 truncate font-title font-bold text-base bg-transparent rounded-lg select-text"
             placeholder="Nome do mapa"
             title="Mudar o nome do mapa"
             aria-label="Nome do mapa"
           />
+          {/* Under the name, inside the field: a change of state never moves anything */}
+          <p data-testid="save-state" className="absolute left-2 right-4 bottom-0.5 h-4 text-xs leading-4 truncate text-muted pointer-events-none">
+            {!isPersistent ? (
+              'Nada fica guardado neste navegador'
+            ) : saveState === 'error' ? (
+              <span className="px-1.5 rounded bg-danger text-on-danger font-semibold">{SAVE_LABELS.error}</span>
+            ) : (
+              SAVE_LABELS[saveState]
+            )}
+          </p>
         </div>
-        {/* The height is fixed, so that a change of state never moves the name */}
-        <p data-testid="save-state" className={`h-4 px-1 text-xs leading-4 truncate ${
-            isPersistent && saveState === 'error' ? 'font-semibold text-ink' : 'text-muted'
-          }`}>
-          {!isPersistent ? 'Nada fica guardado neste navegador' : SAVE_LABELS[saveState]}
-        </p>
-      </div>
+      </Glass>
 
-      <div className="flex items-center gap-1 desk:gap-1.5 shrink-0">
-        <div className="hidden desk:contents">
-          <button type="button" onClick={onUndo} disabled={!canUndo} className={iconButton} title="Desfazer" aria-label="Desfazer">
-            <RotateCcw size={18} />
-          </button>
-          <button type="button" onClick={onRedo} disabled={!canRedo} className={iconButton} title="Refazer" aria-label="Refazer">
-            <RotateCw size={18} />
-          </button>
-          <button
-            type="button"
-            onClick={onOrganize}
-            className="h-9 min-w-9 any-pointer-coarse:min-w-11 px-2.5 bg-soft hover:bg-soft text-ink rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
-            title="Organizar o mapa"
-            aria-label="Organizar"
-          >
-            <GitCommit size={16} />
-            <span className="hidden @2xl:inline">Organizar</span>
-          </button>
-        </div>
-
-        {children}
-
-        <button type="button" onClick={onOpenHelp} className={`${iconButton} phone:hidden`} title="Ajuda" aria-label="Ajuda">
-          <HelpCircle size={18} />
+      <Glass className="shrink-0 flex items-center p-1">
+        <button
+          type="button"
+          onClick={() => onTogglePanel('more')}
+          aria-expanded={isMoreOpen}
+          title="Exportar ou importar"
+          className="hidden desk:flex h-11 px-3 items-center gap-2 rounded-2xl text-sm font-semibold hover:bg-soft transition-colors cursor-pointer"
+        >
+          <Download size={18} />
+          Exportar
         </button>
-      </div>
+        <button
+          type="button"
+          onClick={() => onTogglePanel('more')}
+          aria-expanded={isMoreOpen}
+          title="Mais opções"
+          aria-label="Mais opções"
+          className={`${iconButton} desk:hidden`}
+        >
+          <Ellipsis size={20} />
+        </button>
+        <button type="button" onClick={onOpenHelp} className={`${iconButton} phone:hidden`} title="Ajuda" aria-label="Ajuda">
+          <HelpCircle size={20} />
+        </button>
+      </Glass>
     </header>
   );
 }
