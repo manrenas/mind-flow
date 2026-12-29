@@ -77,7 +77,13 @@ export function useMaps({ notify, dismiss }: MapsOptions) {
   if (failure) throw failure; // for the ErrorBoundary
 
   // Active Map helper
-  const activeMap = maps.find(m => m.id === activeMapId) || maps[0];
+  const savedMap = maps.find(m => m.id === activeMapId) || maps[0];
+  /**
+   * The map with a topic that is still being written for the first time. Until it is confirmed
+   * it only exists here: it is not stored, and undo knows nothing about it.
+   */
+  const [draft, setDraft] = useState<{ mapId: string; nodeId: string; nodes: MindMapNode[] } | null>(null);
+  const activeMap = draft && draft.mapId === savedMap?.id ? { ...savedMap, nodes: draft.nodes } : savedMap;
 
   const replaceMaps = (next: MindMap[]) => {
     mapsRef.current = next;
@@ -349,7 +355,7 @@ export function useMaps({ notify, dismiss }: MapsOptions) {
     );
   };
 
-  // Add child node. Returns the new node, or null if the parent is gone
+  // Starts a new topic. Returns it, or null if the parent is gone. See `confirmNewNode`
   const addChildNode = (parentId: string) => {
     const mapId = activeMapIdRef.current;
     const currentMap = mapsRef.current.find(m => m.id === mapId);
@@ -392,12 +398,22 @@ export function useMaps({ notify, dismiss }: MapsOptions) {
     };
 
     const nodes = insertTopic(currentMap.nodes, newChild);
-    updateMapsState(prev =>
-      prev.map(m => (m.id === mapId ? { ...m, updatedAt: new Date().toISOString(), nodes } : m))
-    );
-
+    setDraft({ mapId, nodeId: newChild.id, nodes });
     return nodes.find(n => n.id === newChild.id)!;
   };
+
+  /** Keeps the new topic, with its text, as a single step. */
+  const confirmNewNode = (text: string) => {
+    if (!draft) return;
+    const nodes = editTopic(draft.nodes, draft.nodeId, { text });
+    updateMapsState(prev =>
+      prev.map(m => (m.id === draft.mapId ? { ...m, updatedAt: new Date().toISOString(), nodes } : m))
+    );
+    setDraft(null);
+  };
+
+  /** The map goes back to exactly what it was: it never changed. */
+  const cancelNewNode = () => setDraft(null);
 
   // Delete node and its branches. Returns the removed ids, or null if nothing was deleted
   const deleteNode = (nodeId: string) => {
@@ -495,6 +511,9 @@ export function useMaps({ notify, dismiss }: MapsOptions) {
     updateNodePosition,
     updateNodeProperties,
     addChildNode,
+    newNodeId: draft?.nodeId ?? null,
+    confirmNewNode,
+    cancelNewNode,
     deleteNode,
     organizeActiveMap,
     setLineType,

@@ -44,6 +44,9 @@ export default function App() {
     updateNodePosition,
     updateNodeProperties,
     addChildNode,
+    newNodeId,
+    confirmNewNode,
+    cancelNewNode,
     deleteNode,
     organizeActiveMap,
     setLineType,
@@ -145,9 +148,13 @@ export default function App() {
     setIsEditingTextModalOpen(true);
   };
 
+  /** What was on screen before a new topic, to go back to it if it is cancelled */
+  const beforeNewRef = useRef({ selectedNodeId, viewport });
+
   const handleAddChildNode = (parentId: string) => {
     const newChild = addChildNode(parentId);
     if (!newChild) return;
+    beforeNewRef.current = { selectedNodeId, viewport };
 
     // Keep style panel closed so the new topic (and its menu) stay reachable on mobile
     setIsRightPanelOpen(false);
@@ -170,8 +177,19 @@ export default function App() {
   };
 
   const handleSaveNodeText = () => {
-    if (editingNodeId && editingNodeText.trim()) {
-      updateNodeProperties(editingNodeId, { text: editingNodeText });
+    if (!editingNodeText.trim()) return closeTextEditor();
+    if (editingNodeId === newNodeId) confirmNewNode(editingNodeText);
+    else if (editingNodeId) updateNodeProperties(editingNodeId, { text: editingNodeText });
+    setIsEditingTextModalOpen(false);
+    setEditingNodeId(null);
+  };
+
+  /** Closes without saving. A topic that was being created disappears. */
+  const closeTextEditor = () => {
+    if (newNodeId) {
+      cancelNewNode();
+      setSelectedNodeId(beforeNewRef.current.selectedNodeId);
+      setViewport(beforeNewRef.current.viewport);
     }
     setIsEditingTextModalOpen(false);
     setEditingNodeId(null);
@@ -203,7 +221,7 @@ export default function App() {
     if (isHelpOpen) {
       setIsHelpOpen(false);
     } else if (isEditingTextModalOpen) {
-      setIsEditingTextModalOpen(false);
+      closeTextEditor();
     } else if (isExportDropdownOpen) {
       setIsExportDropdownOpen(false);
     } else if (isMoreMenuOpen) {
@@ -384,7 +402,8 @@ export default function App() {
           text={editingNodeText}
           onChangeText={setEditingNodeText}
           onSave={handleSaveNodeText}
-          onClose={() => setIsEditingTextModalOpen(false)}
+          isNew={newNodeId !== null}
+          onClose={closeTextEditor}
         />
       )}
 

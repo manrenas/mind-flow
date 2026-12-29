@@ -1,16 +1,23 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import { Check, FileText, X } from 'lucide-react';
 
 interface EditTopicModalProps {
   text: string;
+  /** The topic was just created: its text is only an example, to write over */
+  isNew: boolean;
   onChangeText: (text: string) => void;
   onSave: () => void;
   onClose: () => void;
 }
 
-export default function EditTopicModal({ text, onChangeText, onSave, onClose }: EditTopicModalProps) {
+export default function EditTopicModal({ text, isNew, onChangeText, onSave, onClose }: EditTopicModalProps) {
+  const textRef = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => {
+    if (isNew) textRef.current?.select();
+  }, []);
+
   return (
-    <div className="fixed inset-0 z-[110] flex items-center justify-center p-4">
+    <div role="dialog" aria-modal="true" aria-label="Texto do tópico" className="fixed inset-0 z-[110] flex items-center justify-center p-4">
       <div 
         className="absolute inset-0 bg-slate-950/60 backdrop-blur-sm" 
         onClick={onClose}
@@ -43,6 +50,7 @@ export default function EditTopicModal({ text, onChangeText, onSave, onClose }: 
             placeholder="Escreve o texto do tópico..."
             aria-label="Texto do tópico"
             autoFocus
+            ref={textRef}
             onKeyDown={(e) => {
               if (e.key === 'Enter' && !e.shiftKey) {
                 e.preventDefault();

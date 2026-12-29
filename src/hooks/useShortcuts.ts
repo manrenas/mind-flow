@@ -28,6 +28,14 @@ export function useShortcuts({
   // No dependency list: the handlers change on every render and must never be stale
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        onEscape();
+        return;
+      }
+
+      // A window is open: undo there is for its text, not for the map behind it
+      if (isModalOpen) return;
+
       const mod = e.metaKey || e.ctrlKey;
       const key = e.key.toLowerCase();
 
@@ -43,12 +51,7 @@ export function useShortcuts({
         return;
       }
 
-      if (e.key === 'Escape') {
-        onEscape();
-        return;
-      }
-
-      if (isTypingTarget(e.target) || isModalOpen) return;
+      if (isTypingTarget(e.target)) return;
 
       if (e.key === 'Tab' && selectedNodeId) {
         e.preventDefault();

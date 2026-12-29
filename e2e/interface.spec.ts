@@ -128,7 +128,7 @@ test.describe('barra inferior', () => {
       page.evaluate(() => JSON.parse(localStorage.getItem('mind_flow:map:m')!).map.nodes.at(-1).parentId);
     const add = async () => {
       await bar(page).getByRole('button', { name: 'Adicionar' }).click();
-      await page.keyboard.press('Escape');
+      await page.keyboard.press('Enter');
     };
     await add();
     expect(await readParent()).toBe('raiz');
