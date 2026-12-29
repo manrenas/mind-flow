@@ -170,6 +170,24 @@ export function useMapMotion({ map }: MapMotionOptions) {
     paceRef.current = pace;
   };
 
+  /** The next colour of a topic goes on to the ones that hang from it, level by level. */
+  const startWave = (nodeId: string) => {
+    const [level, sibling] = [readDuration('wave-level'), readDuration('wave-sibling')];
+    const seen = new Set<string>(); // also stops at damaged maps with cycles
+    const pass = (id: string, depth: number, index: number) => {
+      if (seen.has(id)) return;
+      seen.add(id);
+      const painted = [state.topics.get(id)?.firstElementChild, state.lines.get(id)] as (HTMLElement | undefined)[];
+      painted.forEach(el => {
+        el?.style.setProperty('--wave', `${depth * level + index * sibling}ms`);
+        // Once the change has started, the delay is no longer read
+        requestAnimationFrame(() => requestAnimationFrame(() => el?.style.removeProperty('--wave')));
+      });
+      [...state.nodes.values()].filter(n => n.parentId === id).forEach((n, i) => pass(n.id, depth + 1, i));
+    };
+    pass(nodeId, 0, 0);
+  };
+
   // After React has drawn the final positions, and before anyone sees them
   useLayoutEffect(() => {
     const pace = paceRef.current;
@@ -262,7 +280,7 @@ export function useMapMotion({ map }: MapMotionOptions) {
     };
   }, []);
 
-  return { layerRef, followRef, viewport, setViewport, glideViewport, getShown, getShownViewport, moveNext, stop };
+  return { layerRef, followRef, viewport, setViewport, glideViewport, getShown, getShownViewport, moveNext, startWave, stop };
 }
 
 export type MapMotion = ReturnType<typeof useMapMotion>;

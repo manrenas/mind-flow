@@ -3,7 +3,7 @@ import type { RefObject } from 'react';
 
 /** The curves and durations live in index.css. These are their names. */
 type Curve = 'spring' | 'settle';
-type Duration = 'press' | 'fast' | 'respond' | 'enter' | 'glide' | 'theme' | 'grow';
+type Duration = 'press' | 'fast' | 'respond' | 'enter' | 'glide' | 'grow' | 'wave-level' | 'wave-sibling';
 
 const readToken = (name: string) => getComputedStyle(document.documentElement).getPropertyValue(`--${name}`).trim();
 

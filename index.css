@@ -49,6 +49,76 @@
   --r: 22px;
 }
 
+/* Known as colours, they can go little by little from one theme to another */
+@property --bg {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #c9e8f1;
+}
+@property --glow1 {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #63c5dc;
+}
+@property --glow2 {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #ffdc9a;
+}
+@property --accent {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #0b5c7a;
+}
+@property --on-accent {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #ffffff;
+}
+@property --ink {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #0c1d24;
+}
+@property --muted {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #192930;
+}
+@property --danger {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #b3122f;
+}
+@property --on-danger {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #ffffff;
+}
+@property --pane {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #ffffff;
+}
+@property --raised {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #ffffff;
+}
+:root {
+  transition: --bg var(--theme),
+    --glow1 var(--theme),
+    --glow2 var(--theme),
+    --accent var(--theme),
+    --on-accent var(--theme),
+    --ink var(--theme),
+    --muted var(--theme),
+    --danger var(--theme),
+    --on-danger var(--theme),
+    --pane var(--theme),
+    --raised var(--theme);
+}
+
 @theme inline {
   --color-accent: var(--accent);
   --color-on-accent: var(--on-accent);
@@ -81,6 +151,8 @@
   --glide: 0.42s; /* the map and the camera */
   --theme: 0.45s;
   --grow: 0.7s; /* a map that opens */
+  --wave-level: 0.07s; /* the colour of a branch: from a topic to its children, and between them */
+  --wave-sibling: 0.035s;
 }
 
 html,
@@ -194,18 +266,19 @@ body {
   }
 }
 
-/* The colour, the shape and the selection of a topic. Its position is moved by useMapMotion */
+/* The colour, the shape and the selection of a topic. The colour of a branch goes along it, with
+   the delays that useMapMotion gives. Its position is moved by useMapMotion */
 .topic {
   transition:
-    background-color var(--respond),
-    border-color var(--respond),
-    color var(--respond),
+    background-color var(--respond) var(--wave, 0s),
+    border-color var(--respond) var(--wave, 0s),
+    color var(--respond) var(--wave, 0s),
     border-radius var(--respond) var(--settle),
     outline-color var(--fast),
     outline-offset var(--respond) var(--spring);
 }
 [data-line] {
-  transition: fill var(--respond);
+  transition: fill var(--respond) var(--wave, 0s);
 }
 
 /* A copy that is only seen leaving */

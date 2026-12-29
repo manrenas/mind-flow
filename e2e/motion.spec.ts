@@ -329,3 +329,38 @@ test('a câmara desliza para mostrar o tópico que o painel ia tapar', async ({ 
   const [topic, panel] = [await page.locator('#node-b').boundingBox(), await page.getByRole('complementary').boundingBox()];
   expect(topic!.y + topic!.height).toBeLessThan(panel!.y);
 });
+
+test('a cor do ramo passa do tópico para os filhos, em onda', async ({ page }) => {
+  await page.locator('#node-a').click();
+  await page.getByRole('button', { name: 'Estilo do tópico' }).click();
+  await settled(page);
+  await page.getByRole('button', { name: 'Cor #1d4ed8' }).click();
+  const readDelays = (selector: string) =>
+    page.locator(selector).evaluate(el => el.getAnimations().map(a => a.effect!.getTiming().delay));
+  const [first, child, next, line] = [await readDelays('#node-a'), await readDelays('#node-a1'), await readDelays('#node-a2'), await readDelays('[data-line=a2]')];
+  expect(Math.max(...first)).toBe(0);
+  expect(Math.max(...child)).toBe(70);
+  expect(Math.max(...next)).toBe(105);
+  expect(Math.max(...line)).toBe(105);
+  // O que fica guardado são logo as cores finais
+  await settled(page);
+  await expect(page.locator('#node-a')).toHaveCSS('background-color', 'rgb(29, 78, 216)');
+  await expect(page.locator('#node-b')).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+});
+
+test('as cores passam de um tema para o outro aos poucos', async ({ page }) => {
+  await page.getByRole('button', { name: 'Aparência' }).click();
+  await settled(page);
+  await slowDown(page, '--theme: 3s;');
+  const read = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+  const start = await read();
+  await page.getByRole('button', { name: 'Noite' }).click();
+  await page.waitForTimeout(400);
+  const during = await read();
+  expect([start, 'rgb(24, 19, 31)']).not.toContain(during);
+  await expect.poll(read, { timeout: 6000 }).toBe('rgb(24, 19, 31)');
+  // Ao abrir outra vez, já começa no tema escolhido
+  await page.reload({ waitUntil: 'commit' });
+  await page.waitForSelector('body');
+  expect(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--bg'))).toMatch(/#18131f|rgb\(24, 19, 31\)/);
+});

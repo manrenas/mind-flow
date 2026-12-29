@@ -382,7 +382,10 @@ export default function App() {
           node={selectedNode}
           withBranch={hasBranch ? withBranch : null}
           onChangeWithBranch={setWithBranch}
-          onPaint={color => paintNode(selectedNode.id, color, hasBranch && withBranch)}
+          onPaint={color => {
+            motion.startWave(selectedNode.id);
+            paintNode(selectedNode.id, color, hasBranch && withBranch);
+          }}
           onUpdateNode={updatedProps => updateNodeProperties(selectedNode.id, updatedProps)}
           onInteractionEnd={endInteraction}
           onClose={closePanel}
